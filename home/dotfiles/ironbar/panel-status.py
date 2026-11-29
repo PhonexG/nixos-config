@@ -131,18 +131,17 @@ def main():
     if mode == 'cpu':
         stopped.wait(0.2)
     while not stopped.is_set():
-        eco = is_eco_active()
         if mode == 'cpu':
             after = cpu_counters()
             text = cpu_text(before, after)
             before = after
-            interval = 20 if eco else 10
+            interval = 10
         else:
             text = battery_text()
             if text != last_battery_tip:
                 publish_ironvar('battery_summary', text)
                 last_battery_tip = text
-            interval = 40 if eco else 20
+            interval = 20
         # Ironbar treats span-wrapped text as markup; plain entities are escaped.
         print('<span>' + html.escape(text).replace('\n', '&#10;') + '</span>', flush=True)
         stopped.wait(interval)

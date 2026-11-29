@@ -174,17 +174,17 @@
     };
 
     # Eco Mode (Mod+Ctrl+M або `sudo toggle-eco`):
-    # Плавний 60 Hz UI + максимальна енергоефективність
+    # Плавний 60 Hz UI + енергоефективний CPU-профіль без прихованих побічних дій
     eco = {
-      brightness = 25; # Зменшує яскравість до 25% (тільки якщо зараз вище), при виході відновлює стару
+      brightness = 0; # 0 = не чіпати яскравість (1..100 = знизити до % і відновити при виході)
       cpuEpp = "power"; # Максимально ощадливий EPP
       cpuBoost = false; # Вимикає високовольтні стрибки до 4.6 GHz (лишає плавні ~2.8-2.9 GHz)
       cpuMaxFreqMhz = 2800; # Стеля частоти CPU в Eco Mode (МГц)
       gpuPerfLevel = "auto"; # ВАЖЛИВО: "auto" (НЕ "low") — жодних лагів 60fps + глибокий сон GPU між кадрами
-      abmLevel = 3; # Посилена економія підсвітки eDP в Eco Mode
-      disableBluetoothIfUnused = true; # Вимикає BT лише якщо немає підключених пристроїв
-      disableKittyBlur = true; # Вимикає GPU-blur у Kitty в Eco Mode і повертає при виході
-      pauseRclone = true; # Призупиняє фоновий rclone bisync у Eco Mode
+      abmLevel = -1; # -1 = не змінювати ABM екрана (0..4 = примусовий рівень ABM в Eco Mode)
+      disableBluetoothIfUnused = false; # true = вимикати BT якщо немає підключених пристроїв
+      disableKittyBlur = false; # true = вимикати GPU-blur у Kitty в Eco Mode
+      pauseRclone = false; # true = призупиняти фоновий rclone bisync у Eco Mode
     };
   };
 

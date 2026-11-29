@@ -52,14 +52,21 @@ if [[ "$mode" == --summary ]]; then
 fi
 
 print_status() {
-  bat_path=$(find /sys/class/power_supply -name "BAT*" | head -n1)
+  local bat_path="" cand
+  for cand in /sys/class/power_supply/BAT*; do
+    if [[ -d "$cand" ]]; then
+      bat_path="$cand"
+      break
+    fi
+  done
   if [[ -z "$bat_path" ]]; then
     echo "󰂎 --%"
     return
   fi
 
-  cap=$(cat "$bat_path/capacity" 2>/dev/null || echo 0)
-  status=$(cat "$bat_path/status" 2>/dev/null || echo "Discharging")
+  local cap=0 status="Discharging"
+  [[ -r "$bat_path/capacity" ]] && cap="$(<"$bat_path/capacity")"
+  [[ -r "$bat_path/status" ]] && status="$(<"$bat_path/status")"
 
   # Same ten-step glyph arrays as Omarchy's Waybar battery configuration.
   local level=$((cap / 10))

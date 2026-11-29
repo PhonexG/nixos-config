@@ -1,11 +1,20 @@
 -- Treesitter (grammars are pre-built by Nix)
-local ok_ts, ts_configs = pcall(require, "nvim-treesitter.configs")
+-- lazy.nvim disables built-in plugin loading, so load nvim-treesitter explicitly
+-- to register query predicates (e.g. set-lang-from-info-string! for markdown docs).
+local ok_ts, ts = pcall(require, "nvim-treesitter")
 if ok_ts then
-  ts_configs.setup({
+  ts.setup()
+  require("nvim-treesitter.configs").setup({
     highlight = { enable = true },
     indent = { enable = true },
   })
 end
+
+-- Remove Neovim 0.11 default `gr*` mappings so `gr` (references) fires without timeout delay
+for _, lhs in ipairs({ "grn", "gra", "grr", "gri", "grt" }) do
+  pcall(vim.keymap.del, "n", lhs)
+end
+pcall(vim.keymap.del, "x", "gra")
 
 -- Clean, unobtrusive diagnostics
 vim.diagnostic.config({
@@ -46,6 +55,8 @@ vim.lsp.config("lua_ls", {
     Lua = {
       runtime = { version = "LuaJIT" },
       diagnostics = { globals = { "vim" } },
+      completion = { callSnippet = "Replace" },
+      hint = { enable = true },
       workspace = {
         checkThirdParty = false,
         library = { vim.env.VIMRUNTIME .. "/lua" },
@@ -67,6 +78,9 @@ vim.lsp.config("pyright", {
       analysis = {
         typeCheckingMode = "basic",
         diagnosticMode = "openFilesOnly",
+        autoSearchPaths = true,
+        autoImportCompletions = true,
+        useLibraryCodeForTypes = true,
       },
     },
   },
@@ -80,7 +94,15 @@ vim.lsp.config("ruff", {
 })
 
 vim.lsp.config("clangd", {
-  cmd = { "clangd", "--background-index=false", "--malloc-trim", "-j=2" },
+  cmd = {
+    "clangd",
+    "--background-index=false",
+    "--malloc-trim",
+    "-j=2",
+    "--completion-style=detailed",
+    "--header-insertion=iwyu",
+    "--function-arg-placeholders",
+  },
 })
 
 vim.lsp.config("nil_ls", {
@@ -112,7 +134,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
     map("n", "gd", vim.lsp.buf.definition, "Перейти до визначення")
     map("n", "gD", vim.lsp.buf.declaration, "Перейти до оголошення")
-    map("n", "gr", vim.lsp.buf.references, "Посилання")
+    map("n", "gt", vim.lsp.buf.type_definition, "Перейти до типу")
+    map("n", "gr", function()
+      local ok_tb, tb = pcall(require, "telescope.builtin")
+      if ok_tb then
+        tb.lsp_references()
+      else
+        vim.lsp.buf.references()
+      end
+    end, "Посилання")
     map("n", "gi", vim.lsp.buf.implementation, "Реалізація")
     map("n", "K", vim.lsp.buf.hover, "Документація")
     map("n", "<leader>rn", vim.lsp.buf.rename, "Перейменувати")
@@ -121,11 +151,21 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("n", "<leader>f", function()
       vim.lsp.buf.format({ async = true })
     end, "Форматувати буфер")
+    map("n", "<leader>lh", function()
+      local enabled = vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf })
+      vim.lsp.inlay_hint.enable(not enabled, { bufnr = event.buf })
+    end, "Підказки типів (Inlay Hints)")
     map("n", "[d", function()
       vim.diagnostic.jump({ count = -1 })
-    end, "Попередня помилка")
+    end, "Попередня діагностика")
     map("n", "]d", function()
       vim.diagnostic.jump({ count = 1 })
+    end, "Наступна діагностика")
+    map("n", "[e", function()
+      vim.diagnostic.jump({ count = -1, severity = vim.diagnostic.severity.ERROR })
+    end, "Попередня помилка")
+    map("n", "]e", function()
+      vim.diagnostic.jump({ count = 1, severity = vim.diagnostic.severity.ERROR })
     end, "Наступна помилка")
   end,
 })

@@ -28,36 +28,6 @@ discover_themes() {
   done | sort -u
 }
 
-ensure_css_import() {
-  local target="$1"
-  local import_file="$2"
-  local import_line="@import url(\"file://$HOME/.config/themes/current/$import_file\");"
-  mkdir -p "$(dirname "$target")"
-  # Preserve Home Manager facade CSS wrappers (which already @import themes/current/<file>).
-  if [[ -f "$target" ]] && grep -Fqx "$import_line" "$target" 2>/dev/null; then
-    return 0
-  fi
-  rm -f "$target"
-  printf '%s\n' "$import_line" > "$target"
-}
-
-wire_swaync() {
-  local swaync_dir="$HOME/.config/swaync"
-  if [[ -L "$swaync_dir" ]]; then
-    rm -f "$swaync_dir"
-  fi
-  mkdir -p "$swaync_dir"
-
-  rm -f "$swaync_dir/config.json"
-  if [[ -f "$CURRENT_LINK/swaync.json" ]]; then
-    ln -sfn "$CURRENT_LINK/swaync.json" "$swaync_dir/config.json"
-  elif [[ -f "/etc/nixos/home/dotfiles/swaync/config.json" ]]; then
-    ln -sfn "/etc/nixos/home/dotfiles/swaync/config.json" "$swaync_dir/config.json"
-  fi
-
-  ensure_css_import "$swaync_dir/style.css" "swaync.css"
-}
-
 is_swaync_running() {
   pgrep -x swaync >/dev/null 2>&1 \
     || pgrep -x '.swaync-wrapped' >/dev/null 2>&1 \
@@ -91,21 +61,9 @@ kill_ironbar() {
 }
 
 restart_ironbar() {
-  mkdir -p "$HOME/.config/autostart"
-  local f
-  for f in "$HOME/.config/autostart/nm-applet.desktop" "$HOME/.config/autostart/blueman.desktop"; do
-    if grep -Fqx 'Hidden=true' "$f" 2>/dev/null; then
-      continue
-    fi
-    rm -f "$f"
-    printf '[Desktop Entry]\nHidden=true\n' > "$f"
-  done
-  pkill -f 'nm-applet|blueman-applet' >/dev/null 2>&1 || true
-
   local restarted=0
   if command -v systemctl >/dev/null 2>&1 && systemctl --user cat ironbar.service >/dev/null 2>&1; then
     systemctl --user set-environment LC_NUMERIC=en_US.UTF-8 LC_TIME=en_US.UTF-8 LC_MESSAGES=en_US.UTF-8 >/dev/null 2>&1 || true
-    # Kill any stray non-unit ironbar process before restarting the user service.
     if systemctl --user restart ironbar.service >/dev/null 2>&1; then
       restarted=1
       sleep 0.3
@@ -153,29 +111,31 @@ restart_ironbar() {
   fi
 
   if command -v ironbar >/dev/null 2>&1; then
-    ironbar var set tray_open false >/dev/null 2>&1 || true
-    ironbar var set tray_arrow '󰅀' >/dev/null 2>&1 || true
-    /etc/nixos/home/dotfiles/ironbar/controls.sh wifi-sync >/dev/null 2>&1 || true
-    /etc/nixos/home/dotfiles/ironbar/controls.sh bt-sync >/dev/null 2>&1 || true
+    "$HOME/.config/ironbar/controls.sh" wifi-sync >/dev/null 2>&1 || true
+    "$HOME/.config/ironbar/controls.sh" bt-sync >/dev/null 2>&1 || true
     command -v session-power >/dev/null 2>&1 && session-power sync-bar >/dev/null 2>&1 || true
   fi
 }
 
 reload_kitty() {
-  local pids="" sock=""
-  if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
-    # shellcheck disable=SC2086
-    kill -SIGUSR1 $pids 2>/dev/null || true
-  fi
-  pkill -USR1 -x .kitty-wrapped >/dev/null 2>&1 || true
-  pkill -USR1 -x kitty >/dev/null 2>&1 || true
+  local pids="" sock="" used_ipc=0
   if command -v kitty >/dev/null 2>&1; then
     shopt -s nullglob
     for sock in /tmp/kitty /tmp/kitty-*; do
       [[ -S "$sock" ]] || continue
+      used_ipc=1
       kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
     done
     shopt -u nullglob
+  fi
+
+  if (( used_ipc == 0 )); then
+    if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
+      # shellcheck disable=SC2086
+      kill -SIGUSR1 $pids 2>/dev/null || true
+    fi
+    pkill -USR1 -x .kitty-wrapped >/dev/null 2>&1 || true
+    pkill -USR1 -x kitty >/dev/null 2>&1 || true
   fi
 }
 
@@ -194,18 +154,15 @@ apply_theme() {
     exit 1
   fi
 
-  mkdir -p "$HOME/.config/themes"
-  ln -sfn "$theme_dir" "$CURRENT_LINK"
-
-  mkdir -p "$HOME/.config/ironbar"
-  ln -sfn "$CURRENT_LINK/ironbar.toml" "$HOME/.config/ironbar/config.toml"
-  ensure_css_import "$HOME/.config/ironbar/style.css" "ironbar.css"
-  ln -sfn "/etc/nixos/home/dotfiles/ironbar/controls.sh" "$HOME/.config/ironbar/controls.sh"
-  rm -f "$HOME/.config/ironbar/config.json"
-
-  ensure_css_import "$HOME/.config/gtk-3.0/gtk.css" "gtk.css"
-  ensure_css_import "$HOME/.config/gtk-4.0/gtk.css" "gtk.css"
-  wire_swaync
+  # Update ~/.config/themes/current only when switching to a different theme directory
+  # (all component configs are managed by Home Manager and import/point to themes/current).
+  local current_real="" target_real=""
+  current_real="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
+  target_real="$(readlink -f "$theme_dir" 2>/dev/null || printf '%s' "$theme_dir")"
+  if [[ "$current_real" != "$target_real" ]]; then
+    mkdir -p "$HOME/.config/themes"
+    ln -sfn "$theme_dir" "$CURRENT_LINK"
+  fi
 
   # 1) Niri
   if command -v niri >/dev/null 2>&1; then
@@ -227,14 +184,9 @@ apply_theme() {
     fish -c 'set -U __theme_reload_ts (date +%s)' >/dev/null 2>&1 || true
   fi
 
-  # 7) Thunar / GTK settings (never clobber user icon-theme from settings.nix or ~/.icons)
-  if command -v gsettings >/dev/null 2>&1; then
-    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' >/dev/null 2>&1 || true
-  fi
+  # 7) Hyprlock reads source = ~/.config/themes/current/hyprlock.conf on next lock.
 
-  # 8) Hyprlock reads source = ~/.config/themes/current/hyprlock.conf on next lock.
-
-  # 9) SwayNC
+  # 8) SwayNC
   reload_swaync
 
   if command -v notify-send >/dev/null 2>&1; then

@@ -26,7 +26,12 @@ in
   home.activation.ensureKittyRuntimeConfs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     mkdir -p "$HOME/.cache"
     [ -f "$HOME/.cache/kitty-blur.conf" ] || printf '# Managed at runtime by blur-adjust.sh\n' > "$HOME/.cache/kitty-blur.conf"
-    [ -f "$HOME/.cache/kitty-eco.conf" ] || printf '# Managed at runtime by toggle-eco\n' > "$HOME/.cache/kitty-eco.conf"
+    ${
+      if settings.power.eco.disableKittyBlur then
+        ''[ -f "$HOME/.cache/kitty-eco.conf" ] || printf '# Managed at runtime by toggle-eco\n' > "$HOME/.cache/kitty-eco.conf"''
+      else
+        ''printf '# Managed at runtime by toggle-eco (disabled in settings.nix)\n' > "$HOME/.cache/kitty-eco.conf"''
+    }
   '';
 
   home.file = {
@@ -82,9 +87,9 @@ in
       allow_remote_control yes
       listen_on unix:/tmp/kitty-{kitty_pid}
 
-      # --- Runtime overrides (blur-adjust.sh & Eco Mode, never touches /etc/nixos) ---
-      include ~/.cache/kitty-blur.conf
+      # --- Runtime overrides (blur-adjust.sh always takes priority over Eco Mode) ---
       include ~/.cache/kitty-eco.conf
+      include ~/.cache/kitty-blur.conf
     '';
     "kitty/launch-actions.conf".source = ./dotfiles/kitty/launch-actions.conf;
     "kitty/open-actions.conf".source = ./dotfiles/kitty/open-actions.conf;

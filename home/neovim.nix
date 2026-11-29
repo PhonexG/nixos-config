@@ -50,13 +50,16 @@ in
       ripgrep
       fd
 
-      # Language servers
+      # Language servers & formatters
       pyright
       ruff
       clang-tools
       nil
+      nixfmt-rfc-style
       lua-language-server
       bash-language-server
+      shellcheck
+      shfmt
     ];
 
     plugins =

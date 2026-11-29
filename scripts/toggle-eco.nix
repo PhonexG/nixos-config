@@ -25,6 +25,7 @@ pkgs.writeShellApplication {
   text = ''
     STATE_DIR="/run/eco-mode"
     STATE_FILE="$STATE_DIR/active"
+    LOCK_FILE="/run/eco-mode.lock"
     LEGACY_STATE="/tmp/super_eco_active"
 
     TARGET_USER="''${SUDO_USER:-''${USER:-${defaultUser}}}"
@@ -199,24 +200,30 @@ pkgs.writeShellApplication {
     }
 
     reload_kitty() {
-      local pids="" sock=""
-      pids="$(pgrep -u "$TARGET_UID" -x kitty 2>/dev/null || true)"
-      if [ -n "$pids" ]; then
-        # shellcheck disable=SC2086
-        kill -USR1 $pids 2>/dev/null || true
-      fi
-      pids="$(pgrep -u "$TARGET_UID" -x .kitty-wrapped 2>/dev/null || true)"
-      if [ -n "$pids" ]; then
-        # shellcheck disable=SC2086
-        kill -USR1 $pids 2>/dev/null || true
-      fi
+      local pids="" sock="" used_ipc=0
+      shopt -s nullglob
       for sock in /tmp/kitty /tmp/kitty-*; do
         [ -S "$sock" ] || continue
+        used_ipc=1
         run_as_user env PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
           kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
         run_as_user env PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
           kitty @ --to "unix:$sock" set-background-opacity --all default >/dev/null 2>&1 || true
       done
+      shopt -u nullglob
+
+      if [ "$used_ipc" -eq 0 ]; then
+        pids="$(pgrep -u "$TARGET_UID" -x kitty 2>/dev/null || true)"
+        if [ -n "$pids" ]; then
+          # shellcheck disable=SC2086
+          kill -USR1 $pids 2>/dev/null || true
+        fi
+        pids="$(pgrep -u "$TARGET_UID" -x .kitty-wrapped 2>/dev/null || true)"
+        if [ -n "$pids" ]; then
+          # shellcheck disable=SC2086
+          kill -USR1 $pids 2>/dev/null || true
+        fi
+      fi
     }
 
     set_kitty_eco() {
@@ -247,8 +254,10 @@ pkgs.writeShellApplication {
       # 2. GPU: залишаємо "auto" (НЕ "low"), щоб 60 Hz і скролінг були ідеально плавними
       set_gpu "$ECO_GPU_PERF"
 
-      # 3. Екран eDP: посилений AMDGPU ABM (адаптивна підсвітка)
-      set_abm "$ECO_ABM_LEVEL"
+      # 3. Екран eDP: AMDGPU ABM лише якщо явно увімкнено (>= 0) у settings.nix
+      if [ "$ECO_ABM_LEVEL" -ge 0 ]; then
+        set_abm "$ECO_ABM_LEVEL"
+      fi
     }
 
     require_root() {
@@ -258,26 +267,33 @@ pkgs.writeShellApplication {
       fi
     }
 
+    acquire_lock() {
+      exec 9>"$LOCK_FILE"
+      flock -n 9 || exit 0
+    }
+
     enable_eco() {
       require_root "on"
       mkdir -p "$STATE_DIR"
       chmod 0755 "$STATE_DIR"
 
-      # 1. Яскравість: зберегти поточну і зменшити лише якщо зараз вище цільової
-      local cur_raw cur_max cur_pct
-      cur_raw="$(brightnessctl -c backlight g 2>/dev/null || true)"
-      cur_max="$(brightnessctl -c backlight m 2>/dev/null || true)"
-      if [ -n "$cur_raw" ] && [ -n "$cur_max" ] && [ "$cur_max" -gt 0 ]; then
-        if [ ! -f "$STATE_DIR/prev-brightness" ]; then
-          printf '%s\n' "$cur_raw" > "$STATE_DIR/prev-brightness"
-        fi
-        cur_pct="$(( cur_raw * 100 / cur_max ))"
-        if [ "$cur_pct" -gt "$ECO_BRIGHTNESS" ]; then
-          brightnessctl -c backlight set "''${ECO_BRIGHTNESS}%" >/dev/null 2>&1 || true
+      # 1. Яскравість: змінювати лише якщо ECO_BRIGHTNESS > 0 у settings.nix
+      if [ "$ECO_BRIGHTNESS" -gt 0 ]; then
+        local cur_raw cur_max cur_pct
+        cur_raw="$(brightnessctl -c backlight g 2>/dev/null || true)"
+        cur_max="$(brightnessctl -c backlight m 2>/dev/null || true)"
+        if [ -n "$cur_raw" ] && [ -n "$cur_max" ] && [ "$cur_max" -gt 0 ]; then
+          if [ ! -f "$STATE_DIR/prev-brightness" ]; then
+            printf '%s\n' "$cur_raw" > "$STATE_DIR/prev-brightness"
+          fi
+          cur_pct="$(( cur_raw * 100 / cur_max ))"
+          if [ "$cur_pct" -gt "$ECO_BRIGHTNESS" ]; then
+            brightnessctl -c backlight set "''${ECO_BRIGHTNESS}%" >/dev/null 2>&1 || true
+          fi
         fi
       fi
 
-      # 2. Bluetooth: вимкнути лише якщо увімкнений і немає підключених пристроїв
+      # 2. Bluetooth: вимкнути лише якщо увімкнено в settings.nix і немає підключених пристроїв
       if [ "$ECO_DISABLE_BT" = "1" ]; then
         if rfkill list bluetooth 2>/dev/null | grep -Fq "Soft blocked: no"; then
           local connected
@@ -289,17 +305,19 @@ pkgs.writeShellApplication {
         fi
       fi
 
-      # 3. Зберегти поточний ABM перед зміною та застосувати апаратний Eco-профіль
-      local abm_node
-      for abm_node in /sys/class/drm/card*-eDP-*/amdgpu/panel_power_savings; do
-        if [ -f "$abm_node" ] && [ ! -f "$STATE_DIR/prev-abm" ]; then
-          cat "$abm_node" > "$STATE_DIR/prev-abm" 2>/dev/null || true
-          break
-        fi
-      done
+      # 3. Зберегти поточний ABM лише якщо Eco його змінює, та застосувати апаратний Eco-профіль
+      if [ "$ECO_ABM_LEVEL" -ge 0 ]; then
+        local abm_node
+        for abm_node in /sys/class/drm/card*-eDP-*/amdgpu/panel_power_savings; do
+          if [ -f "$abm_node" ] && [ ! -f "$STATE_DIR/prev-abm" ]; then
+            cat "$abm_node" > "$STATE_DIR/prev-abm" 2>/dev/null || true
+            break
+          fi
+        done
+      fi
       apply_eco_hw
 
-      # 4. Kitty blur off (без редагування /etc/nixos)
+      # 4. Kitty blur off лише якщо явно увімкнено у settings.nix
       set_kitty_eco on
 
       touch "$STATE_FILE"
@@ -309,13 +327,17 @@ pkgs.writeShellApplication {
       sync_bar
 
       sleep 0.8
-      local watts max_ghz
+      local watts max_ghz summary
       watts="$(get_power)"
       max_ghz="$(awk -v m="${toString eco.cpuMaxFreqMhz}" 'BEGIN { printf "%.1f GHz", m / 1000 }')"
+      summary="Увімкнено • 60 Hz плавно • ≤$max_ghz"
+      if [ "$ECO_ABM_LEVEL" -ge 0 ]; then
+        summary="$summary • ABM $ECO_ABM_LEVEL"
+      fi
 
       notify \
         "🌱 Eco Mode" \
-        "Увімкнено • 60 Hz плавно • ≤$max_ghz • ABM $ECO_ABM_LEVEL\nСпоживання: $watts" \
+        "$summary"$'\n'"Споживання: $watts" \
         "battery-level-80-symbolic"
     }
 
@@ -323,7 +345,7 @@ pkgs.writeShellApplication {
       require_root "off"
       rm -f "$STATE_FILE" "$LEGACY_STATE"
 
-      # 1. Відновити точну попередню яскравість
+      # 1. Відновити попередню яскравість лише якщо її змінював Eco Mode
       if [ -f "$STATE_DIR/prev-brightness" ]; then
         local prev_b
         prev_b="$(cat "$STATE_DIR/prev-brightness" 2>/dev/null || true)"
@@ -343,18 +365,18 @@ pkgs.writeShellApplication {
         set_governor "$BAT_GOV_AC"
         set_cpu_max_freq "max"
         set_epp "$BAT_EPP_AC"
-        set_abm "$BAT_ABM_AC"
+        [ -f "$STATE_DIR/prev-abm" ] && set_abm "$BAT_ABM_AC"
       else
         set_boost "$BAT_BOOST_BAT"
         set_governor "$BAT_GOV_BAT"
         set_cpu_max_freq "max"
         set_epp "$BAT_EPP_BAT"
-        set_abm "$BAT_ABM_BAT"
+        [ -f "$STATE_DIR/prev-abm" ] && set_abm "$BAT_ABM_BAT"
       fi
       set_gpu "auto"
       tlp start >/dev/null 2>&1 || true
 
-      # 4. Повернути blur у Kitty
+      # 4. Повернути blur у Kitty лише якщо Eco Mode його чіпав
       set_kitty_eco off
 
       rm -f "$STATE_DIR/prev-brightness" "$STATE_DIR/prev-abm" "$STATE_DIR/disabled-bt"
@@ -367,7 +389,7 @@ pkgs.writeShellApplication {
 
       notify \
         "⚡ Balanced Mode" \
-        "Eco вимкнено • TLP профіль відновлено\nСпоживання: $watts" \
+        "Eco вимкнено • TLP профіль відновлено"$'\n'"Споживання: $watts" \
         "battery-charging"
     }
 
@@ -379,12 +401,18 @@ pkgs.writeShellApplication {
 
     case "''${1:-toggle}" in
       on)
+        require_root "on"
+        acquire_lock
         enable_eco
         ;;
       off)
+        require_root "off"
+        acquire_lock
         disable_eco
         ;;
       toggle)
+        require_root "toggle"
+        acquire_lock
         if is_active; then
           disable_eco
         else
@@ -392,6 +420,8 @@ pkgs.writeShellApplication {
         fi
         ;;
       --reapply)
+        require_root "--reapply"
+        acquire_lock
         reapply_eco
         ;;
       --sync)

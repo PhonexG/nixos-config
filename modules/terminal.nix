@@ -14,6 +14,19 @@ let
 
     sudo nixos-rebuild switch --flake "$REPO#${host}" "$@"
   '';
+  fishShellIntegrations = pkgs.runCommand "fish-shell-integrations.fish" { } ''
+    export HOME="$TMPDIR"
+    export XDG_CONFIG_HOME="$TMPDIR/config"
+    export XDG_CACHE_HOME="$TMPDIR/cache"
+    mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+    {
+      ${pkgs.nix-your-shell}/bin/nix-your-shell fish
+      printf '\n'
+      ${pkgs.atuin}/bin/atuin init fish
+      printf '\n'
+      ${pkgs.carapace}/bin/carapace _carapace fish
+    } > "$out"
+  '';
 in
 {
   environment.sessionVariables = {
@@ -25,6 +38,7 @@ in
 
   programs.fish = {
     enable = true;
+    useBabelfish = true;
 
     shellInit = ''
       set -g fish_greeting
@@ -84,16 +98,8 @@ in
     };
 
     interactiveShellInit = ''
-      # Shell integrations
-      if type -q nix-your-shell
-        nix-your-shell fish | source
-      end
-      if type -q atuin
-        atuin init fish | source
-      end
-      if type -q carapace
-        carapace _carapace fish | source
-      end
+      # Pre-generated shell integrations (zero subprocesses on startup)
+      source ${fishShellIntegrations}
 
       function nixpin
         set -l current_gen (readlink /nix/var/nix/profiles/system)

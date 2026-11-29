@@ -15,8 +15,10 @@ kill_fuzzel() {
 
 # If an instance of fuzzel is already running
 if is_fuzzel_running; then
+  current_state=""
   current_mode=""
-  [[ -f "$state_file" ]] && current_mode="$(< "$state_file" 2>/dev/null || true)"
+  [[ -f "$state_file" ]] && current_state="$(< "$state_file" 2>/dev/null || true)"
+  current_mode="${current_state%% *}"
 
   # Kill previous instance immediately
   kill_fuzzel
@@ -34,9 +36,15 @@ if is_fuzzel_running; then
   fi
 fi
 
-# Track the new active mode
-echo "$mode" > "$state_file"
-trap 'rm -f "$state_file" 2>/dev/null || true' EXIT INT TERM
+# Track the new active mode with owning PID so an exiting older instance cannot clobber us
+my_state="$mode $$"
+printf '%s\n' "$my_state" > "$state_file"
+cleanup_state() {
+  if [[ -f "$state_file" ]] && [[ "$(< "$state_file" 2>/dev/null || true)" == "$my_state" ]]; then
+    rm -f "$state_file" 2>/dev/null || true
+  fi
+}
+trap cleanup_state EXIT INT TERM
 
 run_launcher() {
   fuzzel

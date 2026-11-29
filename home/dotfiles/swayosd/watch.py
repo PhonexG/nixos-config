@@ -17,7 +17,9 @@ import time
 
 
 AUDIO_EVENT = re.compile(rb"Event '(?:change|new|remove)' on (?:sink|server) #")
+MIC_EVENT = re.compile(rb"Event '(?:change|new|remove)' on (?:source|server) #")
 AUDIO_COALESCE = 0.02
+MIC_COALESCE = 0.02
 BRIGHTNESS_COALESCE = 0.02
 
 
@@ -41,6 +43,18 @@ class EventSchedule:
 def audio_state():
     result = subprocess.run(
         ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+        capture_output=True, text=True, timeout=2, check=False,
+    )
+    match = re.fullmatch(r"Volume:\s+([0-9]+(?:\.[0-9]+)?)(\s+\[MUTED\])?\s*", result.stdout)
+    if result.returncode or not match:
+        return None
+    volume = float(match[1])
+    return (volume, bool(match[2])) if math.isfinite(volume) else None
+
+
+def mic_mute_state():
+    result = subprocess.run(
+        ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"],
         capture_output=True, text=True, timeout=2, check=False,
     )
     match = re.fullmatch(r"Volume:\s+([0-9]+(?:\.[0-9]+)?)(\s+\[MUTED\])?\s*", result.stdout)
@@ -84,6 +98,13 @@ def audio_feedback(state):
             "Muted" if muted else f"{percent}%")
 
 
+def mic_feedback(state):
+    volume, muted = state
+    if muted:
+        return ("microphone-sensitivity-muted-symbolic", 0.0, "Mic Off")
+    return ("microphone-sensitivity-high-symbolic", min(1.0, max(0.0, volume)), "Mic On")
+
+
 def brightness_feedback(state):
     current, maximum = state
     fraction = current / maximum
@@ -118,8 +139,10 @@ def stop_proc(proc):
 def main():
     device = backlight_device()
     previous_audio = audio_state()
+    previous_mic = mic_mute_state()
     previous_brightness = brightness_state(device)
     audio_sched = EventSchedule(AUDIO_COALESCE)
+    mic_sched = EventSchedule(MIC_COALESCE)
     bright_sched = EventSchedule(BRIGHTNESS_COALESCE)
     audio_buf = b""
     udev_buf = b""
@@ -138,7 +161,10 @@ def main():
 
             while True:
                 now = time.monotonic()
-                deadlines = [d for d in (audio_sched.deadline, bright_sched.deadline) if d is not None]
+                deadlines = [
+                    d for d in (audio_sched.deadline, mic_sched.deadline, bright_sched.deadline)
+                    if d is not None
+                ]
                 timeout = max(0.0, min(deadlines) - now) if deadlines else None
 
                 for key, _ in selector.select(timeout):
@@ -149,8 +175,11 @@ def main():
                         audio_buf += data
                         lines = audio_buf.split(b"\n")
                         audio_buf = lines.pop()
+                        now_ev = time.monotonic()
                         if any(AUDIO_EVENT.search(line) for line in lines):
-                            audio_sched.queue(time.monotonic())
+                            audio_sched.queue(now_ev)
+                        if any(MIC_EVENT.search(line) for line in lines):
+                            mic_sched.queue(now_ev)
                     else:
                         udev_buf += data
                         lines = udev_buf.split(b"\n")
@@ -166,6 +195,14 @@ def main():
                         if previous_audio is not None:
                             show_feedback(audio_feedback(state))
                         previous_audio = state
+
+                if mic_sched.deadline is not None and now >= mic_sched.deadline:
+                    state = mic_mute_state()
+                    mic_sched.complete(time.monotonic())
+                    if state is not None:
+                        if previous_mic is not None and state[1] != previous_mic[1]:
+                            show_feedback(mic_feedback(state))
+                        previous_mic = state
 
                 if bright_sched.deadline is not None and now >= bright_sched.deadline:
                     if device is None:

@@ -95,17 +95,12 @@ background_blur ${blur}
 EOF
 fi
 
-# Live reload running Kitty instances
-if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
-  # shellcheck disable=SC2086
-  kill -SIGUSR1 $pids 2>/dev/null || pkill -USR1 -x .kitty-wrapped 2>/dev/null || pkill -USR1 -x kitty 2>/dev/null || true
-else
-  pkill -USR1 -x .kitty-wrapped 2>/dev/null || pkill -USR1 -x kitty 2>/dev/null || true
-fi
-
+# Live reload running Kitty instances via IPC (avoids SIGUSR1 + IPC race condition)
+used_ipc=0
 shopt -s nullglob
 for sock in /tmp/kitty /tmp/kitty-*; do
   [[ -S "$sock" ]] || continue
+  used_ipc=1
   kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
   if [[ -n "${opacity:-}" ]]; then
     kitty @ --to "unix:$sock" set-background-opacity --all "$opacity" >/dev/null 2>&1 || true
@@ -114,6 +109,15 @@ for sock in /tmp/kitty /tmp/kitty-*; do
   fi
 done
 shopt -u nullglob
+
+if (( used_ipc == 0 )); then
+  if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
+    # shellcheck disable=SC2086
+    kill -SIGUSR1 $pids 2>/dev/null || pkill -USR1 -x .kitty-wrapped 2>/dev/null || pkill -USR1 -x kitty 2>/dev/null || true
+  else
+    pkill -USR1 -x .kitty-wrapped 2>/dev/null || pkill -USR1 -x kitty 2>/dev/null || true
+  fi
+fi
 
 if [[ -n "${next_step:-}" ]]; then
   printf 'Step %d: blur=%spx opacity=%s\n' "$next_step" "$blur" "$opacity"

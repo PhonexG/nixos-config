@@ -50,7 +50,6 @@ let
     runtimeInputs = [
       pkgs.jq
       pkgs.niri
-      pkgs.procps
     ];
     text = ''
       browser="${u.browser}"
@@ -68,9 +67,7 @@ let
         exec niri msg action focus-window --id "$win_id"
       fi
 
-      if ! pgrep -x "$browser" >/dev/null 2>&1; then
-        exec "$browser"
-      fi
+      exec "$browser"
     '';
   };
 
@@ -245,8 +242,6 @@ let
     spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP"
     spawn-at-startup "bash" "-c" "~/.config/niri/scripts/apply-wallpaper.sh"
 
-    workspace "main"
-
     hotkey-overlay {
         skip-at-startup
         hide-not-bound
@@ -261,12 +256,7 @@ let
     }
 
     window-rule {
-        match app-id=r#"^org\.wezfurlong\.wezterm$"#
-        default-column-width {}
-    }
-
-    window-rule {
-        match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+        match app-id=r#"^(firefox|zen-beta|zen)$"# title="^Picture-in-Picture$"
         open-floating true
     }
 
@@ -291,21 +281,19 @@ let
         // --- Core applications and menus ---
         Mod+Return hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Terminal (Kitty)" { spawn "${u.terminal}"; }
         Mod+Q { close-window; }
-        Mod+Shift+Q { close-window; }
         Mod+Shift+E { quit; }
         Mod+E hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Files (Thunar)" { spawn "thunar"; }
         Mod+D hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · App Launcher" { spawn "~/.config/niri/scripts/menu-control.sh" "launcher"; }
         Mod+F { fullscreen-window; }
-        Mod+Space { toggle-window-floating; }
 
-        Mod+Ctrl+Alt+B hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Toggle Top Bar" { spawn-sh "~/.config/ironbar/controls.sh bar-toggle"; }
+        Mod+Ctrl+Alt+B hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Toggle Side Bar" { spawn-sh "~/.config/ironbar/controls.sh bar-toggle"; }
         Mod+X hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Power Menu" { spawn "~/.config/niri/scripts/menu-control.sh" "power"; }
         Mod+Alt+L hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Lock Screen" { spawn "~/.config/niri/scripts/lock.sh"; }
         Mod+Alt+K hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Auto-Lock" { spawn "lock-toggle" "toggle"; }
-        Mod+Alt+C hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Caffeine" { spawn "caffeine" "toggle"; }
-        Mod+Alt+D hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Screen Awake" { spawn "screen-awake" "toggle"; }
+        Mod+Alt+C hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Caffeine (No Sleep / Lid)" { spawn "caffeine" "toggle"; }
+        Mod+Alt+D hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Keep Screen On" { spawn "screen-awake" "toggle"; }
         Mod+W hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Wallpaper Picker" { spawn "~/.config/niri/scripts/menu-control.sh" "wallpaper"; }
-        Mod+Shift+T hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Theme Switcher" { spawn "/etc/nixos/scripts/theme-switcher.sh"; }
+        Mod+Shift+T hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Theme Switcher" { spawn "~/.config/niri/scripts/menu-control.sh" "theme"; }
         Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "open-zen"; }
         Mod+N hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Notifications" { spawn "swaync-client" "-t"; }
         Mod+C hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Clipboard History" { spawn "~/.config/niri/scripts/menu-control.sh" "clipboard"; }
@@ -445,9 +433,9 @@ let
         Mod+V       { toggle-window-floating; }
         Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
-        Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Clipboard" { spawn-sh "grim -g \"$(slurp)\" - | wl-copy && notify-send \"Screenshot\" \"Area copied to clipboard\""; }
-        Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Swappy" { spawn-sh "grim -g \"$(slurp)\" - | swappy -f -"; }
-        Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { spawn-sh "grim - | wl-copy && grim ~/Pictures/Screen_$(date +'%Y-%m-%d_%H-%M-%S').png && notify-send \"Screenshot\" \"Saved to ~/Pictures\""; }
+        Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Clipboard" { spawn-sh "region=\"$(slurp)\" && [ -n \"$region\" ] && grim -g \"$region\" - | wl-copy && notify-send \"Screenshot\" \"Area copied to clipboard\""; }
+        Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Swappy" { spawn-sh "region=\"$(slurp)\" && [ -n \"$region\" ] && grim -g \"$region\" - | swappy -f -"; }
+        Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { spawn-sh "mkdir -p ~/Pictures/Screenshots && file=\"$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png\" && grim \"$file\" && wl-copy < \"$file\" && notify-send \"Screenshot\" \"Saved to ~/Pictures/Screenshots\""; }
 
         Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
         Mod+Shift+P { power-off-monitors; }
@@ -590,10 +578,6 @@ in
 
     "ironbar/panel-status.py".source = ./dotfiles/ironbar/panel-status.py;
     "ironbar/notifications.py".source = ./dotfiles/ironbar/notifications.py;
-    "ironbar/speaker-status.sh" = {
-      source = ./dotfiles/ironbar/speaker-status.sh;
-      executable = true;
-    };
     "ironbar/battery-status.sh" = {
       source = ./dotfiles/ironbar/battery-status.sh;
       executable = true;
