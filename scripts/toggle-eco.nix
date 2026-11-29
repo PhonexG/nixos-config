@@ -1,112 +1,421 @@
-{ pkgs }:
+{
+  pkgs,
+  settings ? import ../settings.nix,
+}:
 
-pkgs.writeShellScriptBin "toggle-eco" ''
-  STATE="/tmp/super_eco_active"
-  TARGET_USER="''${SUDO_USER:-oni}"
-  TARGET_UID="$(id -u "$TARGET_USER")"
+let
+  eco = settings.power.eco;
+  bat = settings.power.battery;
+  defaultUser = settings.user.name;
+in
+pkgs.writeShellApplication {
+  name = "toggle-eco";
+  runtimeInputs = with pkgs; [
+    coreutils
+    gawk
+    gnugrep
+    brightnessctl
+    util-linux
+    libnotify
+    bluez
+    procps
+    tlp
+    sudo
+  ];
+  text = ''
+    STATE_DIR="/run/eco-mode"
+    STATE_FILE="$STATE_DIR/active"
+    LEGACY_STATE="/tmp/super_eco_active"
 
-  notify() {
-    sudo -u "$TARGET_USER" \
-      DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$TARGET_UID/bus" \
-      ${pkgs.libnotify}/bin/notify-send \
-      -a "Power Mode" \
-      -i "$3" \
-      -t 3500 \
-      "$1" "$2" 2>/dev/null || true
-  }
+    TARGET_USER="''${SUDO_USER:-''${USER:-${defaultUser}}}"
+    if [ "$TARGET_USER" = "root" ]; then
+      TARGET_USER="${defaultUser}"
+    fi
+    TARGET_UID="$(id -u "$TARGET_USER")"
+    TARGET_GID="$(id -g "$TARGET_USER")"
+    TARGET_HOME="$(awk -F: -v u="$TARGET_USER" '$1 == u { print $6; exit }' /etc/passwd 2>/dev/null || true)"
+    TARGET_HOME="''${TARGET_HOME:-/home/$TARGET_USER}"
+    TARGET_RUNTIME="/run/user/$TARGET_UID"
 
-  get_power() {
-    for bat in /sys/class/power_supply/BAT*; do
-      if [ -f "$bat/power_now" ]; then
-        awk '{printf "%.1f W", $1 / 1000000}' "$bat/power_now"
-        return
+    ECO_BRIGHTNESS="${toString eco.brightness}"
+    ECO_CPU_EPP="${eco.cpuEpp}"
+    ECO_CPU_BOOST="${if eco.cpuBoost then "1" else "0"}"
+    ECO_CPU_MAX_FREQ_KHZ="$(( ${toString eco.cpuMaxFreqMhz} * 1000 ))"
+    ECO_GPU_PERF="${eco.gpuPerfLevel}"
+    ECO_ABM_LEVEL="${toString eco.abmLevel}"
+    ECO_DISABLE_BT="${if eco.disableBluetoothIfUnused then "1" else "0"}"
+    ECO_DISABLE_KITTY_BLUR="${if eco.disableKittyBlur then "1" else "0"}"
+
+    BAT_GOV_AC="${bat.governorOnAc}"
+    BAT_GOV_BAT="${bat.governorOnBat}"
+    BAT_EPP_AC="${bat.eppOnAc}"
+    BAT_EPP_BAT="${bat.eppOnBat}"
+    BAT_BOOST_AC="${if bat.cpuBoostOnAc then "1" else "0"}"
+    BAT_BOOST_BAT="${if bat.cpuBoostOnBat then "1" else "0"}"
+    BAT_ABM_AC="${toString bat.abmOnAc}"
+    BAT_ABM_BAT="${toString bat.abmOnBat}"
+
+    is_active() {
+      [ -f "$STATE_FILE" ] || [ -f "$LEGACY_STATE" ]
+    }
+
+    run_as_user() {
+      if [ "$(id -u)" -eq "$TARGET_UID" ]; then
+        XDG_RUNTIME_DIR="$TARGET_RUNTIME" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$TARGET_RUNTIME/bus" \
+          "$@"
+      else
+        sudo -u "$TARGET_USER" \
+          XDG_RUNTIME_DIR="$TARGET_RUNTIME" \
+          DBUS_SESSION_BUS_ADDRESS="unix:path=$TARGET_RUNTIME/bus" \
+          "$@"
       fi
-    done
+    }
 
-    for bat in /sys/class/power_supply/BAT*; do
-      if [ -f "$bat/current_now" ] && [ -f "$bat/voltage_now" ]; then
-        awk \
-          -v c="$(cat "$bat/current_now")" \
-          -v v="$(cat "$bat/voltage_now")" \
-          'BEGIN {printf "%.1f W", (c * v) / 1000000000000}'
-        return
+    sync_bar() {
+      local val="false"
+      if is_active; then
+        val="true"
       fi
-    done
+      # ironbar sits in user's profile PATH
+      run_as_user env PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
+        ironbar var set eco_mode "$val" >/dev/null 2>&1 || true
+    }
 
-    echo "N/A"
-  }
+    notify() {
+      run_as_user notify-send \
+        -h string:x-canonical-private-synchronous:eco-mode \
+        -a "Power Mode" \
+        -i "$3" \
+        -t 3500 \
+        "$1" "$2" >/dev/null 2>&1 || true
+    }
 
-  set_epp() {
-    for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do
-      [ -f "$f" ] || continue
-      echo "$1" > "$f" 2>/dev/null || true
-    done
-  }
+    is_on_ac() {
+      local ps type online
+      for ps in /sys/class/power_supply/*; do
+        [ -f "$ps/type" ] || continue
+        type="$(cat "$ps/type" 2>/dev/null || true)"
+        if [ "$type" = "Mains" ] && [ -f "$ps/online" ]; then
+          online="$(cat "$ps/online" 2>/dev/null || true)"
+          [ "$online" = "1" ] && return 0
+        fi
+      done
+      return 1
+    }
 
-  set_governor() {
-    for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
-      [ -f "$f" ] || continue
-      echo "$1" > "$f" 2>/dev/null || true
-    done
-  }
+    get_power() {
+      local bat
+      for bat in /sys/class/power_supply/BAT*; do
+        if [ -f "$bat/power_now" ]; then
+          awk '{printf "%.1f W", $1 / 1000000}' "$bat/power_now"
+          return
+        fi
+      done
 
-  set_gpu() {
-    for card in /sys/class/drm/card[0-9]*; do
-      [ -f "$card/device/vendor" ] || continue
-      vendor="$(cat "$card/device/vendor" 2>/dev/null || true)"
-      [ "$vendor" = "0x1002" ] || continue
+      for bat in /sys/class/power_supply/BAT*; do
+        if [ -f "$bat/current_now" ] && [ -f "$bat/voltage_now" ]; then
+          awk \
+            -v c="$(cat "$bat/current_now")" \
+            -v v="$(cat "$bat/voltage_now")" \
+            'BEGIN {printf "%.1f W", (c * v) / 1000000000000}'
+          return
+        fi
+      done
 
-      node="$card/device/power_dpm_force_performance_level"
-      if [ -f "$node" ]; then
-        echo "$1" > "$node" 2>/dev/null || true
+      echo "N/A"
+    }
+
+    set_governor() {
+      local f
+      for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+        [ -f "$f" ] || continue
+        printf '%s\n' "$1" > "$f" 2>/dev/null || true
+      done
+    }
+
+    set_epp() {
+      local f
+      for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do
+        [ -f "$f" ] || continue
+        printf '%s\n' "$1" > "$f" 2>/dev/null || true
+      done
+    }
+
+    set_boost() {
+      local f
+      if [ -f /sys/devices/system/cpu/cpufreq/boost ]; then
+        printf '%s\n' "$1" > /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || true
       fi
-    done
-  }
+      for f in /sys/devices/system/cpu/cpu*/cpufreq/boost; do
+        [ -f "$f" ] || continue
+        printf '%s\n' "$1" > "$f" 2>/dev/null || true
+      done
+    }
 
-  set_boost() {
-    for f in /sys/devices/system/cpu/cpu*/cpufreq/boost; do
-      [ -f "$f" ] || continue
-      echo "$1" > "$f" 2>/dev/null || true
-    done
-  }
+    set_cpu_max_freq() {
+      local target="$1"
+      local policy min_f max_f clamped
+      for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+        [ -f "$policy/scaling_max_freq" ] || continue
+        max_f="$(cat "$policy/cpuinfo_max_freq" 2>/dev/null || echo 0)"
+        min_f="$(cat "$policy/cpuinfo_min_freq" 2>/dev/null || echo 400000)"
+        if [ "$target" = "max" ]; then
+          clamped="$max_f"
+        else
+          clamped="$target"
+          if [ "$max_f" -gt 0 ] && [ "$clamped" -gt "$max_f" ]; then
+            clamped="$max_f"
+          fi
+          if [ "$clamped" -lt "$min_f" ]; then
+            clamped="$min_f"
+          fi
+        fi
+        [ "$clamped" -gt 0 ] && printf '%s\n' "$clamped" > "$policy/scaling_max_freq" 2>/dev/null || true
+      done
+    }
 
-  if [ -f "$STATE" ]; then
-    rm -f "$STATE"
+    set_gpu() {
+      local card vendor node
+      for card in /sys/class/drm/card[0-9]*; do
+        [ -f "$card/device/vendor" ] || continue
+        vendor="$(cat "$card/device/vendor" 2>/dev/null || true)"
+        [ "$vendor" = "0x1002" ] || continue
 
-    ${pkgs.brightnessctl}/bin/brightnessctl set 35% 2>/dev/null || true
-    ${pkgs.util-linux}/bin/rfkill unblock bluetooth 2>/dev/null || true
+        node="$card/device/power_dpm_force_performance_level"
+        if [ -f "$node" ]; then
+          printf '%s\n' "$1" > "$node" 2>/dev/null || true
+        fi
+      done
+    }
 
-    set_epp "balance_power"
-    set_governor "powersave"
-    set_boost 1
-    set_gpu "auto"
+    set_abm() {
+      local level="$1"
+      local node
+      for node in /sys/class/drm/card*-eDP-*/amdgpu/panel_power_savings; do
+        [ -f "$node" ] || continue
+        printf '%s\n' "$level" > "$node" 2>/dev/null || true
+      done
+    }
 
-    sleep 1
-    WATTS="$(get_power)"
+    reload_kitty() {
+      local pids="" sock=""
+      pids="$(pgrep -u "$TARGET_UID" -x kitty 2>/dev/null || true)"
+      if [ -n "$pids" ]; then
+        # shellcheck disable=SC2086
+        kill -USR1 $pids 2>/dev/null || true
+      fi
+      pids="$(pgrep -u "$TARGET_UID" -x .kitty-wrapped 2>/dev/null || true)"
+      if [ -n "$pids" ]; then
+        # shellcheck disable=SC2086
+        kill -USR1 $pids 2>/dev/null || true
+      fi
+      for sock in /tmp/kitty /tmp/kitty-*; do
+        [ -S "$sock" ] || continue
+        run_as_user env PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
+          kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
+        run_as_user env PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
+          kitty @ --to "unix:$sock" set-background-opacity --all default >/dev/null 2>&1 || true
+      done
+    }
 
-    notify \
-      "⚡ Power Mode" \
-      "Eco вимкнено • 60 Hz\nСпоживання: $WATTS" \
-      "battery-charging"
+    set_kitty_eco() {
+      [ "$ECO_DISABLE_KITTY_BLUR" = "1" ] || return 0
+      local cache_dir="$TARGET_HOME/.cache"
+      local eco_conf="$cache_dir/kitty-eco.conf"
+      mkdir -p "$cache_dir"
+      chown "$TARGET_UID:$TARGET_GID" "$cache_dir" 2>/dev/null || true
 
-    exit 0
-  fi
+      if [ "$1" = "on" ]; then
+        printf '# Managed automatically by toggle-eco (cleared on exit)\nbackground_blur 0\nbackground_opacity 0.96\n' > "$eco_conf"
+      else
+        printf '# Managed automatically by toggle-eco (inactive)\n' > "$eco_conf"
+      fi
+      chown "$TARGET_UID:$TARGET_GID" "$eco_conf" 2>/dev/null || true
+      chmod 0644 "$eco_conf" 2>/dev/null || true
 
-  touch "$STATE"
+      reload_kitty
+    }
 
-  ${pkgs.brightnessctl}/bin/brightnessctl set 20% 2>/dev/null || true
-  ${pkgs.util-linux}/bin/rfkill block bluetooth 2>/dev/null || true
+    apply_eco_hw() {
+      # 1. CPU: плавна енергоефективна стеля частоти + EPP power без стрибків до 4.6 GHz
+      set_governor "powersave"
+      set_epp "$ECO_CPU_EPP"
+      set_boost "$ECO_CPU_BOOST"
+      set_cpu_max_freq "$ECO_CPU_MAX_FREQ_KHZ"
 
-  set_epp "power"
-  set_governor "powersave"
-  set_boost 1
-  set_gpu "low"
+      # 2. GPU: залишаємо "auto" (НЕ "low"), щоб 60 Hz і скролінг були ідеально плавними
+      set_gpu "$ECO_GPU_PERF"
 
-  sleep 1
-  WATTS="$(get_power)"
+      # 3. Екран eDP: посилений AMDGPU ABM (адаптивна підсвітка)
+      set_abm "$ECO_ABM_LEVEL"
+    }
 
-  notify \
-    "🌱 Ultra-Eco" \
-    "60 Hz • EPP power\nСпоживання: $WATTS" \
-    "battery-level-20-symbolic"
-''
+    require_root() {
+      if [ "$(id -u)" -ne 0 ]; then
+        printf 'Помилка: виконайте з sudo (sudo toggle-eco %s)\n' "$1" >&2
+        exit 1
+      fi
+    }
+
+    enable_eco() {
+      require_root "on"
+      mkdir -p "$STATE_DIR"
+      chmod 0755 "$STATE_DIR"
+
+      # 1. Яскравість: зберегти поточну і зменшити лише якщо зараз вище цільової
+      local cur_raw cur_max cur_pct
+      cur_raw="$(brightnessctl -c backlight g 2>/dev/null || true)"
+      cur_max="$(brightnessctl -c backlight m 2>/dev/null || true)"
+      if [ -n "$cur_raw" ] && [ -n "$cur_max" ] && [ "$cur_max" -gt 0 ]; then
+        if [ ! -f "$STATE_DIR/prev-brightness" ]; then
+          printf '%s\n' "$cur_raw" > "$STATE_DIR/prev-brightness"
+        fi
+        cur_pct="$(( cur_raw * 100 / cur_max ))"
+        if [ "$cur_pct" -gt "$ECO_BRIGHTNESS" ]; then
+          brightnessctl -c backlight set "''${ECO_BRIGHTNESS}%" >/dev/null 2>&1 || true
+        fi
+      fi
+
+      # 2. Bluetooth: вимкнути лише якщо увімкнений і немає підключених пристроїв
+      if [ "$ECO_DISABLE_BT" = "1" ]; then
+        if rfkill list bluetooth 2>/dev/null | grep -Fq "Soft blocked: no"; then
+          local connected
+          connected="$(bluetoothctl devices Connected 2>/dev/null || true)"
+          if ! printf '%s\n' "$connected" | grep -Fq "Device "; then
+            rfkill block bluetooth 2>/dev/null || true
+            touch "$STATE_DIR/disabled-bt"
+          fi
+        fi
+      fi
+
+      # 3. Зберегти поточний ABM перед зміною та застосувати апаратний Eco-профіль
+      local abm_node
+      for abm_node in /sys/class/drm/card*-eDP-*/amdgpu/panel_power_savings; do
+        if [ -f "$abm_node" ] && [ ! -f "$STATE_DIR/prev-abm" ]; then
+          cat "$abm_node" > "$STATE_DIR/prev-abm" 2>/dev/null || true
+          break
+        fi
+      done
+      apply_eco_hw
+
+      # 4. Kitty blur off (без редагування /etc/nixos)
+      set_kitty_eco on
+
+      touch "$STATE_FILE"
+      chmod 0644 "$STATE_FILE"
+      rm -f "$LEGACY_STATE"
+
+      sync_bar
+
+      sleep 0.8
+      local watts max_ghz
+      watts="$(get_power)"
+      max_ghz="$(awk -v m="${toString eco.cpuMaxFreqMhz}" 'BEGIN { printf "%.1f GHz", m / 1000 }')"
+
+      notify \
+        "🌱 Eco Mode" \
+        "Увімкнено • 60 Hz плавно • ≤$max_ghz • ABM $ECO_ABM_LEVEL\nСпоживання: $watts" \
+        "battery-level-80-symbolic"
+    }
+
+    disable_eco() {
+      require_root "off"
+      rm -f "$STATE_FILE" "$LEGACY_STATE"
+
+      # 1. Відновити точну попередню яскравість
+      if [ -f "$STATE_DIR/prev-brightness" ]; then
+        local prev_b
+        prev_b="$(cat "$STATE_DIR/prev-brightness" 2>/dev/null || true)"
+        if [ -n "$prev_b" ]; then
+          brightnessctl -c backlight set "$prev_b" >/dev/null 2>&1 || true
+        fi
+      fi
+
+      # 2. Відновити Bluetooth лише якщо саме Eco Mode його вимикав
+      if [ -f "$STATE_DIR/disabled-bt" ]; then
+        rfkill unblock bluetooth 2>/dev/null || true
+      fi
+
+      # 3. Відновити boost ПЕРЕД scaling_max_freq (важливо для amd-pstate-epp) + TLP профіль
+      if is_on_ac; then
+        set_boost "$BAT_BOOST_AC"
+        set_governor "$BAT_GOV_AC"
+        set_cpu_max_freq "max"
+        set_epp "$BAT_EPP_AC"
+        set_abm "$BAT_ABM_AC"
+      else
+        set_boost "$BAT_BOOST_BAT"
+        set_governor "$BAT_GOV_BAT"
+        set_cpu_max_freq "max"
+        set_epp "$BAT_EPP_BAT"
+        set_abm "$BAT_ABM_BAT"
+      fi
+      set_gpu "auto"
+      tlp start >/dev/null 2>&1 || true
+
+      # 4. Повернути blur у Kitty
+      set_kitty_eco off
+
+      rm -f "$STATE_DIR/prev-brightness" "$STATE_DIR/prev-abm" "$STATE_DIR/disabled-bt"
+
+      sync_bar
+
+      sleep 0.8
+      local watts
+      watts="$(get_power)"
+
+      notify \
+        "⚡ Balanced Mode" \
+        "Eco вимкнено • TLP профіль відновлено\nСпоживання: $watts" \
+        "battery-charging"
+    }
+
+    reapply_eco() {
+      is_active || exit 0
+      require_root "--reapply"
+      apply_eco_hw
+    }
+
+    case "''${1:-toggle}" in
+      on)
+        enable_eco
+        ;;
+      off)
+        disable_eco
+        ;;
+      toggle)
+        if is_active; then
+          disable_eco
+        else
+          enable_eco
+        fi
+        ;;
+      --reapply)
+        reapply_eco
+        ;;
+      --sync)
+        sync_bar
+        ;;
+      --status|status)
+        if [ "''${2:-}" = "--json" ]; then
+          if is_active; then
+            printf '{"eco":"on","active":true}\n'
+          else
+            printf '{"eco":"off","active":false}\n'
+          fi
+        else
+          if is_active; then
+            printf 'on\n'
+          else
+            printf 'off\n'
+          fi
+        fi
+        ;;
+      *)
+        printf 'Usage: toggle-eco [toggle|on|off|--reapply|--status [--json]|--sync]\n' >&2
+        exit 2
+        ;;
+    esac
+  '';
+}

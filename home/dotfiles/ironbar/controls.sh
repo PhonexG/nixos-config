@@ -137,6 +137,7 @@ def sync_wifi_vars():
     if radio == "disabled":
         pairs = [
             ("wifi_toggle_label", "Off"),
+            ("wifi_summary", "Wi-Fi: Disabled\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi"),
             ("wifi_status_msg", "Wi-Fi is turned off"),
             ("wifi_status_show", "true"),
         ]
@@ -189,7 +190,16 @@ def sync_wifi_vars():
         reverse=True,
     )[:6]
 
-    pairs = [("wifi_toggle_label", "On")]
+    active_ssid = next((n["ssid"] for n in sorted_nets if n["in_use"]), "")
+    if active_ssid:
+        wifi_summary = f"Wi-Fi: {active_ssid} (connected)\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi"
+    else:
+        wifi_summary = "Network: Disconnected\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi"
+
+    pairs = [
+        ("wifi_toggle_label", "On"),
+        ("wifi_summary", wifi_summary),
+    ]
     slots = {}
     if not sorted_nets:
         pairs.append(("wifi_status_msg", "No Wi-Fi networks found"))
@@ -331,6 +341,7 @@ def sync_bt_vars():
     if "Powered: yes" not in bt_show:
         pairs = [
             ("bt_toggle_label", "Off"),
+            ("bt_summary", "Bluetooth: Off\nLeft click: Bluetooth popup · Right click: toggle Bluetooth"),
             ("bt_status_msg", "Bluetooth is turned off"),
             ("bt_status_show", "true"),
         ]
@@ -358,7 +369,16 @@ def sync_bt_vars():
     items.sort(key=lambda item: (0 if item["connected"] else 1, item["name"].lower()))
     items = items[:6]
 
-    pairs = [("bt_toggle_label", "On")]
+    connected_names = [dev["name"] for dev in items if dev["connected"]]
+    if connected_names:
+        bt_summary = f"Bluetooth: {', '.join(connected_names)} (connected)\nLeft click: Bluetooth popup · Right click: toggle Bluetooth"
+    else:
+        bt_summary = "Bluetooth: On (no devices connected)\nLeft click: Bluetooth popup · Right click: toggle Bluetooth"
+
+    pairs = [
+        ("bt_toggle_label", "On"),
+        ("bt_summary", bt_summary),
+    ]
     slots = {}
     if not items:
         pairs.append(("bt_status_msg", "No paired devices"))
@@ -471,6 +491,15 @@ if [[ "$action" == tray-toggle ]]; then
   exit 0
 fi
 
+ironbar_instance_id() {
+  local pid=""
+  pid="$(pgrep -u "$UID" -x '.ironbar-wrappe' 2>/dev/null | head -n1 || true)"
+  if [[ -z "$pid" ]]; then
+    pid="$(pgrep -u "$UID" -x 'ironbar' 2>/dev/null | head -n1 || true)"
+  fi
+  printf '%s' "${pid:-0}"
+}
+
 case "$action" in
   wifi-icon)
     radio="$(nmcli radio wifi 2>/dev/null || true)"
@@ -484,7 +513,27 @@ case "$action" in
     else
       printf '<span foreground="#8b95a7">󰤯</span>\n'
     fi
-    run_popup_helper wifi-sync >/dev/null 2>&1 || true
+    # Only update popup & tooltip ironvars when Wi-Fi state or Ironbar PID changes
+    wifi_sig="$(ironbar_instance_id)|${radio}|${devs}"
+    wifi_state_file="$runtime_dir/ironbar-wifi.state"
+    if [[ ! -f "$wifi_state_file" ]] || [[ "$(<"$wifi_state_file")" != "$wifi_sig" ]]; then
+      printf '%s' "$wifi_sig" > "$wifi_state_file"
+      run_popup_helper wifi-sync >/dev/null 2>&1 || true
+      wifi_conn="$(awk -F: '($1=="802-11-wireless" || $1=="wifi") && $2=="connected" {print $3; exit}' <<<"$devs")"
+      eth_conn="$(awk -F: '($1=="802-3-ethernet" || $1=="ethernet") && $2=="connected" {print $3; exit}' <<<"$devs")"
+      if [[ "$radio" == "disabled" && -z "$eth_conn" ]]; then
+        wifi_tip=$'Wi-Fi: Disabled\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi'
+      elif [[ -n "$wifi_conn" && -n "$eth_conn" ]]; then
+        wifi_tip="Wi-Fi: ${wifi_conn} (connected) · Ethernet: ${eth_conn}"$'\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi'
+      elif [[ -n "$wifi_conn" ]]; then
+        wifi_tip="Wi-Fi: ${wifi_conn} (connected)"$'\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi'
+      elif [[ -n "$eth_conn" ]]; then
+        wifi_tip="Ethernet: ${eth_conn} (connected)"$'\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi'
+      else
+        wifi_tip=$'Network: Disconnected\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi'
+      fi
+      ironbar var set wifi_summary "$wifi_tip" >/dev/null 2>&1 || true
+    fi
     exit 0
     ;;
   wifi-summary)
@@ -511,8 +560,11 @@ case "$action" in
     ;;
   bluetooth-icon)
     bt_show="$(bluetoothctl show 2>/dev/null || true)"
+    bt_devs=""
+    ib_pid="$(ironbar_instance_id)"
     if ! grep -Fq 'Powered: yes' <<<"$bt_show"; then
       printf '<span foreground="#8b95a7">󰂲</span>\n'
+      bt_sig="${ib_pid}|off"
     else
       bt_devs="$(bluetoothctl devices Connected 2>/dev/null || true)"
       if grep -Fq 'Device ' <<<"$bt_devs"; then
@@ -520,8 +572,25 @@ case "$action" in
       else
         printf '󰂯\n'
       fi
+      bt_sig="${ib_pid}|on|${bt_devs}"
     fi
-    run_popup_helper bt-sync >/dev/null 2>&1 || true
+    # Only update popup & tooltip ironvars when Bluetooth state or Ironbar PID changes
+    bt_state_file="$runtime_dir/ironbar-bt.state"
+    if [[ ! -f "$bt_state_file" ]] || [[ "$(<"$bt_state_file")" != "$bt_sig" ]]; then
+      printf '%s' "$bt_sig" > "$bt_state_file"
+      run_popup_helper bt-sync >/dev/null 2>&1 || true
+      if [[ "$bt_sig" == "${ib_pid}|off" ]]; then
+        bt_tip=$'Bluetooth: Off\nLeft click: Bluetooth popup · Right click: toggle Bluetooth'
+      else
+        bt_names="$(sed -n 's/^Device [^ ]* //p' <<<"$bt_devs" | paste -sd ', ' - || true)"
+        if [[ -n "$bt_names" ]]; then
+          bt_tip="Bluetooth: ${bt_names} (connected)"$'\nLeft click: Bluetooth popup · Right click: toggle Bluetooth'
+        else
+          bt_tip=$'Bluetooth: On (no devices connected)\nLeft click: Bluetooth popup · Right click: toggle Bluetooth'
+        fi
+      fi
+      ironbar var set bt_summary "$bt_tip" >/dev/null 2>&1 || true
+    fi
     exit 0
     ;;
   bluetooth-summary)

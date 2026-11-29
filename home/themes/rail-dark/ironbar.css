@@ -86,7 +86,8 @@ window,
     color: @accent_secondary;
 }
 
-#bar .item-caffeine-mode label {
+#bar .item-caffeine-mode label,
+#bar .item-eco-mode label {
     color: @status_ok;
 }
 

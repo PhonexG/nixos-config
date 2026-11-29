@@ -1,6 +1,6 @@
 add_newline = false
 format = """
-[](accent_primary)[ ](bg:accent_primary fg:bg_base)[](fg:accent_primary bg:bg_surface)[ $directory ](bg:bg_surface fg:fg_primary)[](fg:bg_surface bg:bg_hover)$git_branch$git_status[](fg:bg_hover) $character"""
+[](accent_primary)[ ](bg:accent_primary fg:bg_base)[](fg:accent_primary bg:bg_surface)[ $directory ](bg:bg_surface fg:fg_primary)[](fg:bg_surface)( [](fg:bg_hover)$git_branch$git_status[](fg:bg_hover)) $character"""
 right_format = "$cmd_duration$status"
 
 palette = "rail_dark"
@@ -20,10 +20,13 @@ status_err = "#bf616a"
 
 [directory]
 style = "bg:bg_surface fg:fg_primary"
-format = "[$path]($style)"
+format = "[$path]($style)[$read_only]($read_only_style)"
+read_only = " 󰌾"
+read_only_style = "bg:bg_surface fg:status_warn"
 truncation_length = 3
 truncation_symbol = "…/"
-home_symbol = " ~"
+truncate_to_repo = false
+home_symbol = "~"
 
 [git_branch]
 style = "bg:bg_hover fg:accent_secondary"

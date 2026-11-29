@@ -28,10 +28,12 @@ discover_themes() {
   done | sort -u
 }
 
-ensure_gtk_css() {
+ensure_css_import() {
   local target="$1"
-  local import_line="@import url(\"file://$HOME/.config/themes/current/gtk.css\");"
+  local import_file="$2"
+  local import_line="@import url(\"file://$HOME/.config/themes/current/$import_file\");"
   mkdir -p "$(dirname "$target")"
+  # Preserve Home Manager facade CSS wrappers (which already @import themes/current/<file>).
   if [[ -f "$target" ]] && grep -Fqx "$import_line" "$target" 2>/dev/null; then
     return 0
   fi
@@ -46,19 +48,14 @@ wire_swaync() {
   fi
   mkdir -p "$swaync_dir"
 
-  # Remove any read-only Nix-store symlinks before relinking to the active theme.
-  rm -f "$swaync_dir/config.json" "$swaync_dir/style.css"
+  rm -f "$swaync_dir/config.json"
   if [[ -f "$CURRENT_LINK/swaync.json" ]]; then
     ln -sfn "$CURRENT_LINK/swaync.json" "$swaync_dir/config.json"
   elif [[ -f "/etc/nixos/home/dotfiles/swaync/config.json" ]]; then
     ln -sfn "/etc/nixos/home/dotfiles/swaync/config.json" "$swaync_dir/config.json"
   fi
 
-  if [[ -f "$CURRENT_LINK/swaync.css" ]]; then
-    ln -sfn "$CURRENT_LINK/swaync.css" "$swaync_dir/style.css"
-  elif [[ -f "/etc/nixos/home/dotfiles/swaync/style.css" ]]; then
-    ln -sfn "/etc/nixos/home/dotfiles/swaync/style.css" "$swaync_dir/style.css"
-  fi
+  ensure_css_import "$swaync_dir/style.css" "swaync.css"
 }
 
 is_swaync_running() {
@@ -160,6 +157,7 @@ restart_ironbar() {
     ironbar var set tray_arrow '󰅀' >/dev/null 2>&1 || true
     /etc/nixos/home/dotfiles/ironbar/controls.sh wifi-sync >/dev/null 2>&1 || true
     /etc/nixos/home/dotfiles/ironbar/controls.sh bt-sync >/dev/null 2>&1 || true
+    command -v session-power >/dev/null 2>&1 && session-power sync-bar >/dev/null 2>&1 || true
   fi
 }
 
@@ -168,14 +166,16 @@ reload_kitty() {
   if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
     # shellcheck disable=SC2086
     kill -SIGUSR1 $pids 2>/dev/null || true
-  else
-    pkill -USR1 -x kitty >/dev/null 2>&1 || true
   fi
+  pkill -USR1 -x .kitty-wrapped >/dev/null 2>&1 || true
+  pkill -USR1 -x kitty >/dev/null 2>&1 || true
   if command -v kitty >/dev/null 2>&1; then
+    shopt -s nullglob
     for sock in /tmp/kitty /tmp/kitty-*; do
       [[ -S "$sock" ]] || continue
       kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
     done
+    shopt -u nullglob
   fi
 }
 
@@ -199,12 +199,12 @@ apply_theme() {
 
   mkdir -p "$HOME/.config/ironbar"
   ln -sfn "$CURRENT_LINK/ironbar.toml" "$HOME/.config/ironbar/config.toml"
-  ln -sfn "$CURRENT_LINK/ironbar.css" "$HOME/.config/ironbar/style.css"
+  ensure_css_import "$HOME/.config/ironbar/style.css" "ironbar.css"
   ln -sfn "/etc/nixos/home/dotfiles/ironbar/controls.sh" "$HOME/.config/ironbar/controls.sh"
   rm -f "$HOME/.config/ironbar/config.json"
 
-  ensure_gtk_css "$HOME/.config/gtk-3.0/gtk.css"
-  ensure_gtk_css "$HOME/.config/gtk-4.0/gtk.css"
+  ensure_css_import "$HOME/.config/gtk-3.0/gtk.css" "gtk.css"
+  ensure_css_import "$HOME/.config/gtk-4.0/gtk.css" "gtk.css"
   wire_swaync
 
   # 1) Niri
@@ -227,10 +227,9 @@ apply_theme() {
     fish -c 'set -U __theme_reload_ts (date +%s)' >/dev/null 2>&1 || true
   fi
 
-  # 7) Thunar / GTK settings (never clobber ~/.icons)
+  # 7) Thunar / GTK settings (never clobber user icon-theme from settings.nix or ~/.icons)
   if command -v gsettings >/dev/null 2>&1; then
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' >/dev/null 2>&1 || true
-    gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' >/dev/null 2>&1 || true
   fi
 
   # 8) Hyprlock reads source = ~/.config/themes/current/hyprlock.conf on next lock.

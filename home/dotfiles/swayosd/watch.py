@@ -1,6 +1,8 @@
 """Show master-volume/backlight changes without replacing any existing controls.
 
-PulseAudio events drive audio reads; cheap sysfs reads track screen brightness.
+100% event-driven (0 idle CPU wakeups):
+- PulseAudio events (`pactl subscribe`) drive audio OSD updates.
+- udev backlight events (`udevadm monitor --udev --subsystem-match=backlight`) drive brightness OSD updates.
 SwayOSD only renders feedback: this observer never writes audio or backlight state.
 """
 
@@ -15,14 +17,15 @@ import time
 
 
 AUDIO_EVENT = re.compile(rb"Event '(?:change|new|remove)' on (?:sink|server) #")
-BRIGHTNESS_INTERVAL = 0.04
-AUDIO_INTERVAL = 0.02
+AUDIO_COALESCE = 0.02
+BRIGHTNESS_COALESCE = 0.02
 
 
-class AudioReadSchedule:
-    """Read the first event immediately; coalesce rapid changes without postponing them."""
+class EventSchedule:
+    """Read the first event immediately; coalesce rapid bursts without idle polling."""
 
-    def __init__(self):
+    def __init__(self, interval):
+        self.interval = interval
         self.deadline = None
         self.ready_at = 0.0
 
@@ -32,7 +35,7 @@ class AudioReadSchedule:
 
     def complete(self, now):
         self.deadline = None
-        self.ready_at = now + AUDIO_INTERVAL
+        self.ready_at = now + self.interval
 
 
 def audio_state():
@@ -47,18 +50,18 @@ def audio_state():
     return (volume, bool(match[2])) if math.isfinite(volume) else None
 
 
-def backlight_device(root=Path("/sys/class/backlight")):
-    devices = sorted(path for path in root.glob("*")
-                     if (path / "brightness").is_file() and (path / "max_brightness").is_file())
-    return next((path for path in devices if read_text(path / "type") == "raw"),
-                next(iter(devices), None))
-
-
 def read_text(path):
     try:
         return path.read_text().strip()
     except OSError:
         return ""
+
+
+def backlight_device(root=Path("/sys/class/backlight")):
+    devices = sorted(path for path in root.glob("*")
+                     if (path / "brightness").is_file() and (path / "max_brightness").is_file())
+    return next((path for path in devices if read_text(path / "type") == "raw"),
+                next(iter(devices), None))
 
 
 def brightness_state(device):
@@ -90,7 +93,6 @@ def brightness_feedback(state):
 def show_feedback(feedback):
     icon, fraction, text = feedback
     # SwayOSD 0.2.1/GLib omits a zero-valued double from its parsed options.
-    # A visually empty positive fraction still dispatches the progress action.
     progress = min(1.0, max(0.0001, fraction))
     result = subprocess.run(
         ["swayosd-client", "--custom-icon", icon,
@@ -102,60 +104,81 @@ def show_feedback(feedback):
         print(f"OSD unavailable: {result.stderr.strip()}", file=sys.stderr, flush=True)
 
 
+def stop_proc(proc):
+    if proc is None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
 def main():
     device = backlight_device()
     previous_audio = audio_state()
     previous_brightness = brightness_state(device)
-    next_brightness = time.monotonic() + BRIGHTNESS_INTERVAL
-    audio_reads = AudioReadSchedule()
-    buffer = b""
+    audio_sched = EventSchedule(AUDIO_COALESCE)
+    bright_sched = EventSchedule(BRIGHTNESS_COALESCE)
+    audio_buf = b""
+    udev_buf = b""
     env = dict(os.environ, LC_ALL="C")
-    with subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, env=env) as events:
-        try:
-            with selectors.DefaultSelector() as selector:
-                selector.register(events.stdout, selectors.EVENT_READ)
-                while True:
-                    now = time.monotonic()
-                    deadline = min(next_brightness, audio_reads.deadline
-                                   if audio_reads.deadline is not None else next_brightness)
-                    for key, _ in selector.select(max(0.0, deadline - now)):
-                        data = os.read(key.fd, 65536)
-                        if not data:
-                            raise RuntimeError("PulseAudio event subscription disconnected")
-                        buffer += data
-                        lines = buffer.split(b"\n")
-                        buffer = lines.pop()
+
+    audio_proc = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, env=env)
+    udev_proc = subprocess.Popen(
+        ["udevadm", "monitor", "--udev", "--subsystem-match=backlight"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+    )
+
+    try:
+        with selectors.DefaultSelector() as selector:
+            selector.register(audio_proc.stdout, selectors.EVENT_READ, data="audio")
+            selector.register(udev_proc.stdout, selectors.EVENT_READ, data="backlight")
+
+            while True:
+                now = time.monotonic()
+                deadlines = [d for d in (audio_sched.deadline, bright_sched.deadline) if d is not None]
+                timeout = max(0.0, min(deadlines) - now) if deadlines else None
+
+                for key, _ in selector.select(timeout):
+                    data = os.read(key.fd, 65536)
+                    if not data:
+                        raise RuntimeError(f"{key.data} event monitor disconnected")
+                    if key.data == "audio":
+                        audio_buf += data
+                        lines = audio_buf.split(b"\n")
+                        audio_buf = lines.pop()
                         if any(AUDIO_EVENT.search(line) for line in lines):
-                            audio_reads.queue(time.monotonic())
-                    now = time.monotonic()
-                    feedback = None
-                    if audio_reads.deadline is not None and now >= audio_reads.deadline:
-                        state = audio_state()
-                        audio_reads.complete(time.monotonic())
-                        if state is not None and state != previous_audio:
-                            # Initial discovery is silent; later changes reset the OSD timer.
-                            if previous_audio is not None:
-                                feedback = audio_feedback(state)
-                            previous_audio = state
-                    if now >= next_brightness:
-                        next_brightness = now + BRIGHTNESS_INTERVAL
-                        state = brightness_state(device)
-                        if state is not None and state != previous_brightness:
-                            if previous_brightness is not None:
-                                feedback = brightness_feedback(state)
-                            previous_brightness = state
-                        elif state is None:
-                            device = backlight_device()
-                            previous_brightness = brightness_state(device)
-                    if feedback is not None:
-                        show_feedback(feedback)
-        finally:
-            events.terminate()
-            try:
-                events.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                events.kill()
-                events.wait()
+                            audio_sched.queue(time.monotonic())
+                    else:
+                        udev_buf += data
+                        lines = udev_buf.split(b"\n")
+                        udev_buf = lines.pop()
+                        if any(b"(backlight)" in line for line in lines):
+                            bright_sched.queue(time.monotonic())
+
+                now = time.monotonic()
+                if audio_sched.deadline is not None and now >= audio_sched.deadline:
+                    state = audio_state()
+                    audio_sched.complete(time.monotonic())
+                    if state is not None and state != previous_audio:
+                        if previous_audio is not None:
+                            show_feedback(audio_feedback(state))
+                        previous_audio = state
+
+                if bright_sched.deadline is not None and now >= bright_sched.deadline:
+                    if device is None:
+                        device = backlight_device()
+                    state = brightness_state(device)
+                    bright_sched.complete(time.monotonic())
+                    if state is not None and state != previous_brightness:
+                        if previous_brightness is not None:
+                            show_feedback(brightness_feedback(state))
+                        previous_brightness = state
+    finally:
+        stop_proc(audio_proc)
+        stop_proc(udev_proc)
 
 
 if __name__ == "__main__":

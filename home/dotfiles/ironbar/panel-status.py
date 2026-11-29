@@ -4,8 +4,26 @@ import html
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import threading
+
+
+def is_eco_active():
+    return Path('/run/eco-mode/active').exists() or Path('/tmp/super_eco_active').exists()
+
+
+def publish_ironvar(key, value):
+    try:
+        subprocess.run(
+            ['ironbar', 'var', 'set', key, value],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def cpu_counters(path=Path('/proc/stat')):
@@ -85,8 +103,8 @@ def battery_text(root=Path('/sys/class/power_supply')):
         lines += ['', f'Capacity: {full:.1f} Wh']
     if full and design:
         lines.append(f'Health: {min(100, full / design * 100):.0f}% of design capacity')
-    if Path('/tmp/super_eco_active').exists():
-        lines += ['', 'Ultra-Eco mode enabled']
+    if is_eco_active():
+        lines += ['', 'Eco mode enabled']
     runtime_dir = Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
     power_state = runtime_dir / 'power-state'
     if (power_state / 'keep-screen-on').exists():
@@ -109,18 +127,25 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: stopped.set())
     signal.signal(signal.SIGINT, lambda *_: stopped.set())
     before = cpu_counters() if mode == 'cpu' else {}
+    last_battery_tip = None
     if mode == 'cpu':
         stopped.wait(0.2)
     while not stopped.is_set():
+        eco = is_eco_active()
         if mode == 'cpu':
             after = cpu_counters()
             text = cpu_text(before, after)
             before = after
+            interval = 20 if eco else 10
         else:
             text = battery_text()
+            if text != last_battery_tip:
+                publish_ironvar('battery_summary', text)
+                last_battery_tip = text
+            interval = 40 if eco else 20
         # Ironbar treats span-wrapped text as markup; plain entities are escaped.
         print('<span>' + html.escape(text).replace('\n', '&#10;') + '</span>', flush=True)
-        stopped.wait(2 if mode == 'cpu' else 5)
+        stopped.wait(interval)
 
 
 if __name__ == '__main__':

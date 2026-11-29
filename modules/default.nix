@@ -1,16 +1,25 @@
 {
   imports = [
+    # --- Базова система, запуск та швидкодія ---
+    ./boot.nix
     ./core.nix
+    ./user.nix
+
+    # --- Залізо, живлення, аудіо, диски ---
     ./hardware.nix
+    ./power.nix
     ./audio.nix
     ./storage.nix
-    ./power.nix
+
+    # --- Графічна сесія та шрифти ---
     ./desktop.nix
+    ./fonts.nix
     ./clipboard.nix
-    ./sync.nix
+
+    # --- Оболонка, пакети, розробка та синхронізація ---
     ./terminal.nix
     ./packages.nix
     ./dev.nix
-    ./user.nix
+    ./sync.nix
   ];
 }

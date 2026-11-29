@@ -23,13 +23,14 @@
     }:
     let
       system = "x86_64-linux";
+      settings = import ./settings.nix;
     in
     {
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-rfc-style;
 
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+      nixosConfigurations.${settings.system.hostName} = nixpkgs.lib.nixosSystem {
         inherit system;
-        specialArgs = { inherit inputs; };
+        specialArgs = { inherit inputs settings; };
 
         modules = [
           ./configuration.nix
@@ -39,8 +40,8 @@
               useGlobalPkgs = true;
               useUserPackages = true;
               backupFileExtension = "hm-backup";
-              extraSpecialArgs = { inherit inputs; };
-              users.oni = import ./home/oni.nix;
+              extraSpecialArgs = { inherit inputs settings; };
+              users.${settings.user.name} = import ./home/oni.nix;
             };
           }
         ];

@@ -1,12 +1,20 @@
-{ pkgs, ... }:
-
 {
-  # Containers
+  lib,
+  pkgs,
+  settings,
+  ...
+}:
+
+let
+  dockerCfg = settings.features.docker;
+in
+{
+  # Контейнери (Docker вмикається/вимикається у /etc/nixos/settings.nix)
   virtualisation = {
-    containers.enable = true;
-    docker = {
+    containers.enable = dockerCfg.enable;
+    docker = lib.mkIf dockerCfg.enable {
       enable = true;
-      enableOnBoot = false;
+      enableOnBoot = dockerCfg.enableOnBoot;
       package = pkgs.docker_29;
       autoPrune = {
         enable = true;
@@ -15,9 +23,9 @@
     };
   };
 
-  users.users.oni.extraGroups = [ "docker" ];
+  users.users.${settings.user.name}.extraGroups = lib.optional dockerCfg.enable "docker";
 
-  # Run third-party dynamic binaries.
+  # Підтримка сторонніх динамічних бінарників
   services.envfs.enable = false;
   programs.nix-ld = {
     enable = true;
@@ -71,26 +79,6 @@
     ];
   };
 
-  # Global developer toolset.
-  environment.systemPackages = with pkgs; [
-    # Languages and compilers
-    python3
-    gcc
-
-    # Build systems and debugging
-    gnumake
-    cmake
-    ninja
-    pkg-config
-    gdb
-    clang-tools
-
-    # Python tooling and LSP
-    pyright
-    ruff
-
-    # Container management
-    docker-compose
-    lazydocker
-  ];
+  # Інструменти розробки керуються у /etc/nixos/settings.nix
+  environment.systemPackages = settings.packages.dev pkgs;
 }

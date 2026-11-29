@@ -1,6 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, settings, ... }:
 
 let
+  u = settings.user;
+  host = settings.system.hostName;
+
   rebuildScript = pkgs.writeShellScriptBin "rebuild" ''
     set -euo pipefail
 
@@ -9,15 +12,15 @@ let
       ${pkgs.git}/bin/git -C "$REPO" add -A
     fi
 
-    sudo nixos-rebuild switch --flake "$REPO#nixos" "$@"
+    sudo nixos-rebuild switch --flake "$REPO#${host}" "$@"
   '';
 in
 {
   environment.sessionVariables = {
-    EDITOR = "micro";
-    VISUAL = "micro";
-    TERMINAL = "kitty";
-    STARSHIP_CONFIG = "/home/oni/.config/themes/current/starship.toml";
+    EDITOR = u.editor;
+    VISUAL = u.editor;
+    TERMINAL = u.terminal;
+    STARSHIP_CONFIG = "${u.homeDirectory}/.config/themes/current/starship.toml";
   };
 
   programs.fish = {
@@ -26,9 +29,9 @@ in
     shellInit = ''
       set -g fish_greeting
 
-      set -gx EDITOR micro
-      set -gx VISUAL micro
-      set -gx TERMINAL kitty
+      set -gx EDITOR ${u.editor}
+      set -gx VISUAL ${u.editor}
+      set -gx TERMINAL ${u.terminal}
 
       set -gx SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt
       set -gx SSL_CERT_DIR /etc/ssl/certs
@@ -56,13 +59,16 @@ in
       gd = "git diff";
 
       # NixOS
-      drybuild = "sudo nixos-rebuild dry-build --flake /etc/nixos#nixos";
-      bootbuild = "sudo nixos-rebuild boot --flake /etc/nixos#nixos";
+      drybuild = "sudo nixos-rebuild dry-build --flake /etc/nixos#${host}";
+      bootbuild = "sudo nixos-rebuild boot --flake /etc/nixos#${host}";
       nixclean = "sudo nix-collect-garbage -d";
       ngen = "sudo nixos-rebuild list-generations";
       nixpins = "echo 'Список закріплених поколінь:'; ls -la /nix/var/nix/gcroots/pinned_system_*";
+      settings = "${u.editor} /etc/nixos/settings.nix";
 
       # Power & Idle
+      eco = "sudo toggle-eco";
+      ecostat = "toggle-eco --status";
       nolock = "lock-toggle off";
       autolock = "lock-toggle on";
       lockstat = "lock-toggle --status";
@@ -74,7 +80,7 @@ in
 
       ports = "ss -tulpn";
       myip = "ip -brief addr";
-      zen = "zen-beta";
+      zen = u.browser;
     };
 
     interactiveShellInit = ''
@@ -138,7 +144,7 @@ in
     '';
   };
 
-  users.users.oni.shell = pkgs.fish;
+  users.users.${u.name}.shell = pkgs.fish;
 
   programs.starship.enable = true;
   programs.zoxide.enable = true;
@@ -148,24 +154,5 @@ in
     keybindings = true;
   };
 
-  # CLI and interactive utilities.
-  environment.systemPackages = with pkgs; [
-    rebuildScript
-    starship
-    neovim
-    micro
-    nix-index
-    nix-output-monitor
-    btop
-    fastfetch
-    eza
-    bat
-    fd
-    ripgrep
-    jq
-    fzf
-    atuin
-    carapace
-    nix-your-shell
-  ];
+  environment.systemPackages = [ rebuildScript ];
 }

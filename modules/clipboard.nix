@@ -22,8 +22,9 @@ in
       serviceConfig = {
         Type = "simple";
         ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --watch ${pkgs.cliphist}/bin/cliphist store";
-        Restart = "always";
+        Restart = "on-failure";
         RestartSec = 2;
+        TimeoutStopSec = 3;
       };
     };
 
@@ -35,8 +36,9 @@ in
       serviceConfig = {
         Type = "simple";
         ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store";
-        Restart = "always";
+        Restart = "on-failure";
         RestartSec = 2;
+        TimeoutStopSec = 3;
       };
     };
   };

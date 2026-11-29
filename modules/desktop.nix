@@ -1,23 +1,24 @@
-{ pkgs, ... }:
+{ pkgs, settings, ... }:
 
 let
+  app = settings.appearance;
   sddm = import ./sddm-package.nix { inherit pkgs; };
   catppuccinSddm = pkgs.catppuccin-sddm.override {
-    flavor = "mocha";
-    accent = "mauve";
+    flavor = app.sddm.flavor;
+    accent = app.sddm.accent;
   };
 in
 {
   programs.niri.enable = true;
 
-  # Display manager for the Niri Wayland session.
+  # Дисплей-менеджер для Wayland-сесії Niri
   services.displayManager = {
     defaultSession = "niri";
     sddm = {
       enable = true;
       package = sddm;
       wayland.enable = true;
-      theme = "catppuccin-mocha-mauve";
+      theme = app.sddm.theme;
       settings = {
         General.InputMethod = "";
         Users = {
@@ -27,8 +28,8 @@ in
           MaximumUid = 60000;
         };
         Theme = {
-          CursorTheme = "Bibata-Modern-Classic";
-          CursorSize = 24;
+          CursorTheme = app.cursor.sddmName;
+          CursorSize = app.cursor.size;
         };
       };
     };
@@ -37,7 +38,7 @@ in
   programs.dconf.enable = true;
   services.gnome.gnome-keyring.enable = true;
 
-  # XDG portals for Niri and GTK applications.
+  # XDG portals для Niri та GTK-програм
   xdg.portal = {
     enable = true;
     extraPortals = [
@@ -66,54 +67,23 @@ in
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
-    XCURSOR_SIZE = "24";
+    XCURSOR_THEME = app.cursor.name;
+    XCURSOR_SIZE = toString app.cursor.size;
     _JAVA_AWT_WM_NONREPARENTING = "1";
   };
 
-  fonts = {
-    fontDir.enable = true;
-    packages = with pkgs; [
-      nerd-fonts.jetbrains-mono
-      nerd-fonts.iosevka
-      nerd-fonts.symbols-only
-      noto-fonts
-      noto-fonts-color-emoji
-      corefonts
-      vista-fonts
-    ];
-    fontconfig.defaultFonts = {
-      monospace = [
-        "JetBrainsMono Nerd Font"
-        "Symbols Nerd Font Mono"
-        "Noto Color Emoji"
-      ];
-      sansSerif = [
-        "Noto Sans"
-        "Symbols Nerd Font"
-        "Noto Color Emoji"
-      ];
-      serif = [
-        "Noto Serif"
-        "Noto Color Emoji"
-      ];
-      emoji = [ "Noto Color Emoji" ];
-    };
-  };
-
-  # Graphical session components and utilities.
+  # Компоненти графічної сесії та базові утиліти робочого столу
   environment.systemPackages =
     (with pkgs; [
       xwayland-satellite
       fuzzel
       swaynotificationcenter
       kitty
-      foot
-      terminaltexteffects
       wl-clipboard
       cliphist
       xdg-user-dirs
       xdg-utils
-      swww
+      mpvpaper
       grim
       slurp
       swappy
@@ -122,8 +92,6 @@ in
       libnotify
       pavucontrol
       networkmanagerapplet
-      nwg-look
-      matugen
       imagemagick
       hyprlock
       swayidle
@@ -132,7 +100,6 @@ in
       papirus-icon-theme
       adwaita-icon-theme
       gnome-themes-extra
-      catppuccin-gtk
     ])
     ++ [ catppuccinSddm ];
 

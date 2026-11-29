@@ -1,9 +1,9 @@
-{ ... }:
+{ settings, ... }:
 
 {
-  users.users.oni = {
+  users.users.${settings.user.name} = {
     isNormalUser = true;
-    description = "oni";
+    description = settings.user.description;
     extraGroups = [
       "networkmanager"
       "wheel"

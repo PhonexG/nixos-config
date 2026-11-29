@@ -9,5 +9,16 @@ require("lazy").setup({
   pkg = { enabled = false },
   local_spec = false,
 
+  performance = {
+    reset_packpath = false,
+    rtp = {
+      reset = false,
+    },
+  },
+
+  ui = {
+    border = "rounded",
+  },
+
   lockfile = vim.fn.stdpath("state") .. "/lazy-lock.json",
 })

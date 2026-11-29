@@ -1,8 +1,6 @@
-// Rail Dark theme for Niri
+// Rail Dark theme for Niri (gaps are managed in /etc/nixos/settings.nix)
 
 layout {
-    gaps 8
-
     focus-ring {
         width 2
         active-color "#88a4d4"

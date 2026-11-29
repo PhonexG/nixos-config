@@ -177,6 +177,28 @@ if ! grep -Fxq -- "$REMOTE_NAME" <<< "$REMOTES"; then
   exit 2
 fi
 
+# Automatic scheduled runs respect Eco Mode and low-battery guard (manual runs always execute).
+if [[ "${RCLONE_AUTO_RUN:-0}" == "1" ]]; then
+  if [[ "${RCLONE_SKIP_IN_ECO:-0}" == "1" ]] && [[ -f /run/eco-mode/active || -f /tmp/super_eco_active ]]; then
+    log "--- $(date): Eco Mode активний, фонову синхронізацію пропущено ---"
+    exit 0
+  fi
+
+  min_bat="${RCLONE_MIN_BATTERY_PCT:-0}"
+  if [[ "$min_bat" =~ ^[0-9]+$ ]] && (( min_bat > 0 )); then
+    for bat_dir in /sys/class/power_supply/BAT*; do
+      [[ -f "$bat_dir/status" && -f "$bat_dir/capacity" ]] || continue
+      bat_status="$(<"$bat_dir/status")"
+      bat_cap="$(<"$bat_dir/capacity")"
+      if [[ "$bat_status" == "Discharging" && "$bat_cap" =~ ^[0-9]+$ ]] && (( bat_cap <= min_bat )); then
+        log "--- $(date): низький заряд батареї (${bat_cap}%), фонову синхронізацію пропущено ---"
+        exit 0
+      fi
+      break
+    done
+  fi
+fi
+
 # No network: skip this run without altering bisync state.
 if ! ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && ! curl -s --connect-timeout 2 --max-time 5 -I https://www.googleapis.com >/dev/null 2>&1; then
   log "--- $(date): немає мережі, синхронізацію пропущено ---"

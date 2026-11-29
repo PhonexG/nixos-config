@@ -1,46 +1,162 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  settings,
+  ...
+}:
 
+let
+  homeDir = config.home.homeDirectory;
+  app = settings.appearance;
+  f = settings.fonts;
+  barSz = f.sizes.bar;
+  barSm = lib.max 8 (barSz - 1);
+  barTitle = barSz + 1;
+  barIcon = barSz + 3;
+  notifSz = f.sizes.notifications;
+  notifSm = lib.max 8 (notifSz - 1);
+  notifTitle = notifSz + 1;
+in
 {
   xdg.enable = true;
 
   home.sessionVariables = {
-    STARSHIP_CONFIG = "${config.home.homeDirectory}/.config/themes/current/starship.toml";
+    STARSHIP_CONFIG = "${homeDir}/.config/themes/current/starship.toml";
   };
 
-  home.file.".local/bin/theme-switcher.sh" = {
-    source = ../scripts/theme-switcher.sh;
-    executable = true;
+  home.file = {
+    ".local/bin/theme-switcher.sh" = {
+      source = ../scripts/theme-switcher.sh;
+      executable = true;
+    };
+    ".icons/default/index.theme".text = ''
+      [Icon Theme]
+      Name=Default
+      Comment=Default Cursor Theme
+      Inherits=${app.cursor.name}
+    '';
   };
 
   xdg.configFile = {
-    "themes/current".source = config.lib.file.mkOutOfStoreSymlink "/etc/nixos/home/themes/rail-dark";
+    "themes/current".source = config.lib.file.mkOutOfStoreSymlink "/etc/nixos/home/themes/${app.theme}";
 
+    # Ironbar: конфіг теми + CSS-обгортка з розміром шрифту із settings.nix
     "ironbar/config.toml".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/themes/current/ironbar.toml";
-    "ironbar/style.css".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/themes/current/ironbar.css";
+      config.lib.file.mkOutOfStoreSymlink "${homeDir}/.config/themes/current/ironbar.toml";
+    "ironbar/style.css".text = ''
+      @import url("file://${homeDir}/.config/themes/current/ironbar.css");
 
+      /* Facade overrides from /etc/nixos/settings.nix */
+      * {
+          font-family: "${f.mono}", monospace;
+          font-size: ${toString barSz}px;
+      }
+
+      #bar .bar-icon label,
+      #tray-toggle-btn label {
+          font-size: ${toString barIcon}px;
+      }
+
+      #bar .item-clock label,
+      #bar #clock-btn label,
+      .popup .status-message,
+      .popup .popup-toggle-btn,
+      .popup .popup-footer-btn label,
+      .popup-wifi .status-message,
+      .popup-bluetooth .status-message {
+          font-size: ${toString barSm}px;
+      }
+
+      .popup .popup-list-item label {
+          font-size: ${toString barSz}px;
+      }
+
+      .popup .popup-header .popup-title {
+          font-size: ${toString barTitle}px;
+      }
+    '';
+
+    # SwayNC: конфіг теми + CSS-обгортка з розміром шрифту із settings.nix
     "swaync/config.json".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/themes/current/swaync.json";
-    "swaync/style.css".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/themes/current/swaync.css";
+      config.lib.file.mkOutOfStoreSymlink "${homeDir}/.config/themes/current/swaync.json";
+    "swaync/style.css".text = ''
+      @import url("file://${homeDir}/.config/themes/current/swaync.css");
 
+      /* Facade overrides from /etc/nixos/settings.nix */
+      * {
+          font-family: "${f.mono}", "Symbols Nerd Font Mono", "Symbols Nerd Font", "${f.emoji}", sans-serif;
+          font-size: ${toString notifSz}px;
+      }
+
+      .summary,
+      .body {
+          font-size: ${toString notifSz}px;
+      }
+
+      .time {
+          font-size: ${toString notifSm}px;
+      }
+
+      .widget-title > label {
+          font-size: ${toString notifTitle}px;
+      }
+    '';
+
+    # GTK 3 & GTK 4
     "gtk-3.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.config/themes/current/gtk.css");
+      @import url("file://${homeDir}/.config/themes/current/gtk.css");
     '';
     "gtk-4.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.config/themes/current/gtk.css");
+      @import url("file://${homeDir}/.config/themes/current/gtk.css");
+    '';
+    "gtk-3.0/settings.ini".text = ''
+      [Settings]
+      gtk-theme-name=${app.gtkTheme}
+      gtk-icon-theme-name=${app.iconTheme}
+      gtk-application-prefer-dark-theme=1
+      gtk-cursor-theme-name=${app.cursor.name}
+      gtk-cursor-theme-size=${toString app.cursor.size}
+      gtk-font-name=${f.gtk}
+    '';
+    "gtk-4.0/settings.ini".text = ''
+      [Settings]
+      gtk-theme-name=${app.gtkTheme}
+      gtk-icon-theme-name=${app.iconTheme}
+      gtk-application-prefer-dark-theme=1
+      gtk-cursor-theme-name=${app.cursor.name}
+      gtk-cursor-theme-size=${toString app.cursor.size}
+      gtk-font-name=${f.gtk}
     '';
 
+    # XFCE / Thunar xsettings
+    "xfce4/xfconf/xfce-perchannel-xml/xsettings.xml".text = ''
+      <?xml version="1.1" encoding="UTF-8"?>
+
+      <channel name="xsettings" version="1.0">
+        <property name="Net" type="empty">
+          <property name="IconThemeName" type="string" value="${app.iconTheme}"/>
+          <property name="ThemeName" type="string" value="${app.gtkTheme}"/>
+        </property>
+        <property name="Gtk" type="empty">
+          <property name="CursorThemeName" type="string" value="${app.cursor.name}"/>
+          <property name="CursorThemeSize" type="int" value="${toString app.cursor.size}"/>
+          <property name="FontName" type="string" value="${f.gtk}"/>
+        </property>
+      </channel>
+    '';
+
+    # Fish та Starship
     "fish/config.fish".source = ./dotfiles/fish/config.fish;
     "starship.toml".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/themes/current/starship.toml";
+      config.lib.file.mkOutOfStoreSymlink "${homeDir}/.config/themes/current/starship.toml";
   };
 
   dconf.settings."org/gnome/desktop/interface" = {
     color-scheme = "prefer-dark";
-    gtk-theme = "Adwaita-dark";
-    icon-theme = "Papirus-Dark";
-    cursor-theme = "Bibata-Modern-Ice";
+    gtk-theme = app.gtkTheme;
+    icon-theme = app.iconTheme;
+    cursor-theme = app.cursor.name;
+    cursor-size = app.cursor.size;
+    font-name = f.gtk;
   };
 }

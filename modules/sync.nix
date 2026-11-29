@@ -1,6 +1,14 @@
-{ pkgs, ... }:
-
 {
+  lib,
+  pkgs,
+  settings,
+  ...
+}:
+
+let
+  sync = settings.features.rcloneSync;
+in
+lib.mkIf sync.enable {
   environment.systemPackages = [ pkgs.rclone ];
 
   systemd.user = {
@@ -23,10 +31,14 @@
         Type = "oneshot";
         ExecStart = "${pkgs.bash}/bin/bash %h/.config/rclone/rclone-autofix.sh";
         TimeoutStartSec = "45m";
+        TimeoutStopSec = "10s";
         Environment = [
-          "RCLONE_REMOTE=gdrive:"
-          "RCLONE_LOCAL=%h/GDriveOffline"
+          "RCLONE_REMOTE=${sync.remote}"
+          "RCLONE_LOCAL=${sync.localDir}"
           "RCLONE_FILTERS=%h/.config/rclone/bisync-filters.txt"
+          "RCLONE_SKIP_IN_ECO=${if settings.power.eco.pauseRclone then "1" else "0"}"
+          "RCLONE_MIN_BATTERY_PCT=${toString sync.skipBelowBatteryPercent}"
+          "RCLONE_AUTO_RUN=1"
         ];
         Nice = 19;
         IOSchedulingClass = "idle";
@@ -35,13 +47,14 @@
     };
 
     timers.rclone-bisync = {
-      description = "Run Rclone Bisync every 10 minutes";
+      description = "Run Rclone Bisync periodically (battery & Eco aware)";
       wantedBy = [ "timers.target" ];
       timerConfig = {
-        OnBootSec = "2m";
-        OnUnitActiveSec = "10m";
+        OnBootSec = sync.onBootDelay;
+        OnUnitActiveSec = sync.interval;
+        RandomizedDelaySec = "2m";
         AccuracySec = "1m";
-        Persistent = true;
+        Persistent = false;
         Unit = "rclone-bisync.service";
       };
     };

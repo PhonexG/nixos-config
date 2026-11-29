@@ -73,6 +73,11 @@ spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPL
 // spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
 // Wallpaper autostart from previous script
 spawn-at-startup "bash" "-c" "~/.config/niri/scripts/apply-wallpaper.sh"
+// Background Zen Browser autostart (opens silently on dedicated "zen" workspace)
+spawn-at-startup "zen-beta"
+
+workspace "main"
+workspace "zen"
 
 hotkey-overlay {
     skip-at-startup
@@ -90,6 +95,12 @@ animations {
     window-open {
         off
     }
+}
+
+window-rule {
+    match app-id=r#"^zen-beta$"# at-startup=true
+    open-on-workspace "zen"
+    open-focused false
 }
 
 window-rule {
@@ -122,7 +133,8 @@ binds {
 
     // --- Core applications and scripts (Hyprland style) ---
     Mod+Return hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Terminal (Kitty)" { spawn "kitty"; }
-    Mod+Q { close-window; }
+    Mod+Q { spawn "smart-close-window"; }
+    Mod+Shift+Q { close-window; }
     Mod+Shift+E { quit; }
     Mod+E hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Files (Thunar)" { spawn "thunar"; }
     Mod+D hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · App Launcher" { spawn "~/.config/niri/scripts/menu-control.sh" "launcher"; }
@@ -135,10 +147,9 @@ binds {
     Mod+Alt+K hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Auto-Lock" { spawn "lock-toggle" "toggle"; }
     Mod+Alt+C hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Caffeine" { spawn "caffeine" "toggle"; }
     Mod+Alt+D hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Screen Awake" { spawn "screen-awake" "toggle"; }
-    Mod+Alt+S hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Screensaver" { spawn "screensaver" "toggle"; }
     Mod+W hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Wallpaper Picker" { spawn "~/.config/niri/scripts/menu-control.sh" "wallpaper"; }
     Mod+Shift+T hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Theme Switcher" { spawn "/etc/nixos/scripts/theme-switcher.sh"; }
-    Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "zen-beta"; }
+    Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "open-zen"; }
     Mod+N hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Notifications" { spawn "swaync-client" "-t"; }
     Mod+C hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Clipboard History" { spawn "~/.config/niri/scripts/menu-control.sh" "clipboard"; }
 
@@ -287,13 +298,3 @@ binds {
 }
 
 include "/home/oni/.config/themes/current/niri.kdl"
-
-window-rule {
-    match app-id=r#"^nixos-screensaver$"#
-    open-fullscreen true
-    open-focused true
-    geometry-corner-radius 0
-    border { off; }
-    focus-ring { off; }
-    shadow { off; }
-}

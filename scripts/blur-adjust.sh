@@ -5,9 +5,9 @@ set -euo pipefail
 BLUR_STEPS=(0 16 32 48 64)
 OPACITY_STEPS=("1.00" "0.94" "0.91" "0.88" "0.82")
 
-CURRENT_THEME_KITTY="${HOME}/.config/themes/current/kitty.conf"
-RAIL_DARK_KITTY="/etc/nixos/home/themes/rail-dark/kitty.conf"
-DOTFILES_KITTY="/etc/nixos/home/dotfiles/kitty/kitty.conf"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+RUNTIME_KITTY_BLUR="$CACHE_DIR/kitty-blur.conf"
+USER_KITTY_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
 PREV_FILE="${XDG_RUNTIME_DIR:-/tmp}/blur-adjust.prev"
 
 action="${1:-status}"
@@ -15,7 +15,7 @@ action="${1:-status}"
 read_current_blur() {
   local val=""
   local src
-  for src in "$CURRENT_THEME_KITTY" "$RAIL_DARK_KITTY" "$DOTFILES_KITTY"; do
+  for src in "$RUNTIME_KITTY_BLUR" "$USER_KITTY_CONF"; do
     if [[ -f "$src" ]]; then
       val="$(awk '/^[[:space:]]*background_blur[[:space:]]+/ { val=$2 } END { print val }' "$src")"
       if [[ "$val" =~ ^[0-9]+$ ]]; then
@@ -24,11 +24,11 @@ read_current_blur() {
       fi
     fi
   done
-  printf '48\n'
+  printf '32\n'
 }
 
 blur_to_step() {
-  local b="${1:-48}"
+  local b="${1:-32}"
   if (( b <= 0 )); then
     printf '0\n'
   elif (( b <= 16 )); then
@@ -39,22 +39,6 @@ blur_to_step() {
     printf '3\n'
   else
     printf '4\n'
-  fi
-}
-
-update_key_in_file() {
-  local file="$1"
-  local key="$2"
-  local value="$3"
-  [[ -f "$file" ]] || return 0
-  local target
-  target="$(readlink -f "$file" 2>/dev/null || printf '%s' "$file")"
-  [[ -w "$target" ]] || return 0
-
-  if grep -qE "^[[:space:]]*${key}[[:space:]]+" "$target"; then
-    sed -i -E "s|^([[:space:]]*${key}[[:space:]]+).*|\1${value}|" "$target"
-  else
-    printf '%s %s\n' "$key" "$value" >> "$target"
   fi
 }
 
@@ -78,7 +62,7 @@ case "$action" in
       printf '%s\n' "$cur_step" > "$PREV_FILE"
       next_step=0
     else
-      saved_step=3
+      saved_step=2
       if [[ -f "$PREV_FILE" ]]; then
         raw_saved="$(tr -d '[:space:]' < "$PREV_FILE" 2>/dev/null || true)"
         if [[ "$raw_saved" =~ ^[1-4]$ ]]; then
@@ -88,24 +72,28 @@ case "$action" in
       next_step="$saved_step"
     fi
     ;;
+  reset)
+    mkdir -p "$CACHE_DIR"
+    printf '# Managed live by blur-adjust.sh (reset to settings.nix defaults)\n' > "$RUNTIME_KITTY_BLUR"
+    rm -f "$PREV_FILE"
+    next_step=""
+    ;;
   *)
-    printf 'Usage: %s {up|+|down|-|toggle|status|--status}\n' "$0" >&2
+    printf 'Usage: %s {up|+|down|-|toggle|reset|status|--status}\n' "$0" >&2
     exit 2
     ;;
 esac
 
-blur="${BLUR_STEPS[$next_step]}"
-opacity="${OPACITY_STEPS[$next_step]}"
-
-# Update resolved theme kitty.conf and rail-dark kitty.conf
-if [[ -e "$CURRENT_THEME_KITTY" ]]; then
-  update_key_in_file "$CURRENT_THEME_KITTY" "background_opacity" "$opacity"
-  update_key_in_file "$CURRENT_THEME_KITTY" "background_blur" "$blur"
+if [[ -n "${next_step:-}" ]]; then
+  blur="${BLUR_STEPS[$next_step]}"
+  opacity="${OPACITY_STEPS[$next_step]}"
+  mkdir -p "$CACHE_DIR"
+  cat > "$RUNTIME_KITTY_BLUR" <<EOF
+# Managed live by blur-adjust.sh (does not modify /etc/nixos)
+background_opacity ${opacity}
+background_blur ${blur}
+EOF
 fi
-
-update_key_in_file "$RAIL_DARK_KITTY" "background_opacity" "$opacity"
-update_key_in_file "$RAIL_DARK_KITTY" "background_blur" "$blur"
-update_key_in_file "$DOTFILES_KITTY" "background_blur" "$blur"
 
 # Live reload running Kitty instances
 if pids="$(pidof kitty 2>/dev/null)" && [[ -n "$pids" ]]; then
@@ -118,9 +106,17 @@ fi
 shopt -s nullglob
 for sock in /tmp/kitty /tmp/kitty-*; do
   [[ -S "$sock" ]] || continue
-  kitty @ --to "unix:$sock" set-background-opacity "$opacity" >/dev/null 2>&1 || true
   kitty @ --to "unix:$sock" load-config >/dev/null 2>&1 || true
+  if [[ -n "${opacity:-}" ]]; then
+    kitty @ --to "unix:$sock" set-background-opacity --all "$opacity" >/dev/null 2>&1 || true
+  else
+    kitty @ --to "unix:$sock" set-background-opacity --all default >/dev/null 2>&1 || true
+  fi
 done
 shopt -u nullglob
 
-printf 'Step %d: blur=%spx opacity=%s\n' "$next_step" "$blur" "$opacity"
+if [[ -n "${next_step:-}" ]]; then
+  printf 'Step %d: blur=%spx opacity=%s\n' "$next_step" "$blur" "$opacity"
+else
+  printf 'Reset to settings.nix defaults\n'
+fi

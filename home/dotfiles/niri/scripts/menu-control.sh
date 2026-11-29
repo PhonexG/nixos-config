@@ -76,7 +76,7 @@ run_wallpaper() {
   (( ${#dirs[@]} > 0 )) || { notify-send 'Wallpaper' 'Put images into ~/Pictures/wallpapers' || true; exit 0; }
 
   local list choice wall base
-  list="$(find "${dirs[@]}" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | while IFS= read -r wall; do
+  list="$(find "${dirs[@]}" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.gif' \) 2>/dev/null | while IFS= read -r wall; do
     base="${wall##*/}"
     case "$base" in current|selected-wallpaper*) continue ;; esac
     printf '%s\n' "$base"

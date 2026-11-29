@@ -1,16 +1,9 @@
-{ ... }:
+{ lib, settings, ... }:
 
 {
-  # Bootloader
-  boot.loader = {
-    systemd-boot = {
-      enable = true;
-      configurationLimit = 5;
-    };
-    efi.canTouchEfiVariables = true;
-  };
-
-  # Nix and store maintenance
+  # ----------------------------------------------------------------------------
+  # Nix та автоматичне прибирання сховища
+  # ----------------------------------------------------------------------------
   nix = {
     settings = {
       experimental-features = [
@@ -29,33 +22,21 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  # Limit persistent system journal size.
-  services.journald.extraConfig = ''
-    SystemMaxUse=200M
-  '';
-
-  # Keep useful small crash dumps, but not multi-GiB emulator memory images.
-  systemd.coredump.extraConfig = ''
-    Storage=external
-    Compress=yes
-    ProcessSizeMax=512M
-    ExternalSizeMax=512M
-    MaxUse=1G
-    KeepFree=5G
-  '';
-
-  # Networking
+  # ----------------------------------------------------------------------------
+  # Мережа та модем
+  # ----------------------------------------------------------------------------
   networking = {
-    hostName = "nixos";
+    hostName = settings.system.hostName;
     networkmanager.enable = true;
+    modemmanager.enable = lib.mkForce settings.features.wwan.enable;
   };
 
-  # Prefer IPv4 over broken IPv6 for system resolvers.
+  # Надавати перевагу IPv4 над зламаним IPv6 у системному резолвері
   environment.etc."gai.conf".text = ''
     precedence ::ffff:0:0/96  100
   '';
 
-  # PKI and SSL compatibility for third-party binaries and agents.
+  # Сумісність PKI/SSL для сторонніх бінарників та агентів
   security.pki.useCompatibleBundle = true;
   environment.sessionVariables = {
     SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
@@ -63,26 +44,29 @@
     NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
   };
 
-  # Localization
-  time.timeZone = "Europe/Kyiv";
+  # ----------------------------------------------------------------------------
+  # Локалізація та розкладка клавіатури
+  # ----------------------------------------------------------------------------
+  time.timeZone = settings.system.timeZone;
+
   i18n = {
-    defaultLocale = "en_US.UTF-8";
+    defaultLocale = settings.system.defaultLocale;
     extraLocaleSettings = {
-      LC_ADDRESS = "uk_UA.UTF-8";
-      LC_IDENTIFICATION = "uk_UA.UTF-8";
-      LC_MEASUREMENT = "uk_UA.UTF-8";
-      LC_MONETARY = "uk_UA.UTF-8";
-      LC_NAME = "uk_UA.UTF-8";
-      LC_NUMERIC = "uk_UA.UTF-8";
-      LC_PAPER = "uk_UA.UTF-8";
-      LC_TELEPHONE = "uk_UA.UTF-8";
-      LC_TIME = "uk_UA.UTF-8";
+      LC_ADDRESS = settings.system.extraLocale;
+      LC_IDENTIFICATION = settings.system.extraLocale;
+      LC_MEASUREMENT = settings.system.extraLocale;
+      LC_MONETARY = settings.system.extraLocale;
+      LC_NAME = settings.system.extraLocale;
+      LC_NUMERIC = settings.system.extraLocale;
+      LC_PAPER = settings.system.extraLocale;
+      LC_TELEPHONE = settings.system.extraLocale;
+      LC_TIME = settings.system.extraLocale;
     };
   };
 
   services.xserver.xkb = {
-    layout = "us,ua";
-    variant = "";
+    layout = settings.keyboard.layout;
+    variant = settings.keyboard.variant;
   };
 
   programs.git = {

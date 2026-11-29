@@ -1,0 +1,13 @@
+# Nix build outputs
+result
+result-*
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Editor backups & temp files
+*~
+*.swp
+*.tmp
+.DS_Store

@@ -51,9 +51,7 @@
 
     # Archive formats
     _7zz
-    p7zip
     unrar
-    unar
     unzip
     zip
     gnutar
@@ -61,9 +59,6 @@
     bzip2
     xz
     zstd
-    lzip
-    lrzip
-    lzop
     cpio
 
     # Storage devices and filesystems
@@ -73,7 +68,6 @@
     ntfs3g
     exfatprogs
     dosfstools
-    gparted
     usbutils
     pciutils
     util-linux
