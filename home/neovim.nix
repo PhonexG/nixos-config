@@ -55,7 +55,7 @@ in
       ruff
       clang-tools
       nil
-      nixfmt-rfc-style
+      nixfmt
       lua-language-server
       bash-language-server
       shellcheck
@@ -72,7 +72,7 @@ in
         optional = true;
       }) lazyPlugins;
 
-    extraLuaConfig = ''
+    initLua = ''
       vim.g.mapleader = " "
       vim.g.maplocalleader = " "
 

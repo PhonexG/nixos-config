@@ -37,7 +37,7 @@
   # Standard Thunar without source patches.
   programs.thunar = {
     enable = true;
-    plugins = with pkgs.xfce; [
+    plugins = with pkgs; [
       thunar-archive-plugin
       thunar-volman
     ];
@@ -62,7 +62,7 @@
     cpio
 
     # Storage devices and filesystems
-    xfce.exo
+    xfce4-exo
     udisks2
     gvfs
     ntfs3g

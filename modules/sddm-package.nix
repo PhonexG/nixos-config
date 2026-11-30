@@ -12,4 +12,4 @@ let
     ];
   });
 in
-pkgs.kdePackages.sddm.override { inherit unwrapped; }
+pkgs.kdePackages.sddm.override { sddm-unwrapped = unwrapped; }

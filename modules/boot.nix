@@ -85,14 +85,14 @@ in
     SystemMaxUse=200M
   '';
 
-  systemd.coredump.extraConfig = ''
-    Storage=external
-    Compress=yes
-    ProcessSizeMax=512M
-    ExternalSizeMax=512M
-    MaxUse=1G
-    KeepFree=5G
-  '';
+  systemd.coredump.settings.Coredump = {
+    Storage = "external";
+    Compress = "yes";
+    ProcessSizeMax = "512M";
+    ExternalSizeMax = "512M";
+    MaxUse = "1G";
+    KeepFree = "5G";
+  };
 
   documentation.nixos.enable = false;
 }
