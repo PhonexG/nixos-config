@@ -45,29 +45,254 @@ let
     '';
   };
 
-  openZen = pkgs.writeShellApplication {
-    name = "open-zen";
+  displayLayout = pkgs.writeShellApplication {
+    name = "display-layout";
     runtimeInputs = [
+      pkgs.coreutils
       pkgs.jq
       pkgs.niri
     ];
     text = ''
-      browser="${u.browser}"
-      win_info="$(niri msg -j windows 2>/dev/null | jq -r --arg b "$browser" 'first(.[] | select(.app_id == $b)) // empty')"
-      if [ -n "$win_info" ]; then
-        win_id="$(printf '%s' "$win_info" | jq -r '.id')"
-        win_ws="$(printf '%s' "$win_info" | jq -r '.workspace_id // empty')"
-        cur_ws_info="$(niri msg -j workspaces 2>/dev/null | jq -r 'first(.[] | select(.is_focused)) // empty')"
-        cur_ws_id="$(printf '%s' "$cur_ws_info" | jq -r '.id // empty')"
-        cur_ws_idx="$(printf '%s' "$cur_ws_info" | jq -r '.idx // empty')"
+      set -euo pipefail
 
-        if [ -n "$cur_ws_idx" ] && [ "$win_ws" != "$cur_ws_id" ]; then
-          niri msg action move-window-to-workspace --window-id "$win_id" --focus false "$cur_ws_idx"
+      INTERNAL="eDP-1"
+
+      is_lid_closed() {
+        local state_file
+        for state_file in /proc/acpi/button/lid/*/state; do
+          [ -r "$state_file" ] || continue
+          if grep -qi 'closed' "$state_file"; then
+            return 0
+          fi
+        done
+        return 1
+      }
+
+      apply_layout() {
+        local outputs_json ext internal_on ext_on ext_width ext_x ext_y int_x int_y
+        outputs_json="$(niri msg -j outputs 2>/dev/null || printf '{}')"
+        ext="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" 'keys[] | select(. != $i)' | head -n1 || true)"
+        internal_on="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].current_mode != null')"
+
+        if [ -z "$ext" ]; then
+          if [ "$internal_on" != "true" ]; then
+            niri msg output "$INTERNAL" on >/dev/null 2>&1 || true
+          fi
+          int_x="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].logical.x // 0')"
+          int_y="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].logical.y // 0')"
+          if [ "$int_x" != "0" ] || [ "$int_y" != "0" ]; then
+            niri msg output "$INTERNAL" position set 0 0 >/dev/null 2>&1 || true
+          fi
+          return 0
         fi
-        exec niri msg action focus-window --id "$win_id"
+
+        ext_on="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '.[$o].current_mode != null')"
+        if is_lid_closed; then
+          if [ "$ext_on" != "true" ]; then
+            niri msg output "$ext" on >/dev/null 2>&1 || true
+          fi
+          if [ "$internal_on" = "true" ]; then
+            niri msg output "$INTERNAL" off >/dev/null 2>&1 || true
+          fi
+          return 0
+        fi
+
+        if [ "$ext_on" = "true" ] && [ "$internal_on" = "true" ]; then
+          ext_width="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '.[$o].logical.width // 0')"
+          ext_x="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '.[$o].logical.x // 0')"
+          ext_y="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '.[$o].logical.y // 0')"
+          int_x="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].logical.x // 0')"
+          int_y="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].logical.y // 0')"
+
+          if [ "$ext_width" -gt 0 ] 2>/dev/null; then
+            if [ "$ext_x" != "0" ] || [ "$ext_y" != "0" ]; then
+              niri msg output "$ext" position set 0 0 >/dev/null 2>&1 || true
+            fi
+            if [ "$int_x" != "$ext_width" ] || [ "$int_y" != "0" ]; then
+              niri msg output "$INTERNAL" position set "$ext_width" 0 >/dev/null 2>&1 || true
+            fi
+          fi
+        fi
+      }
+
+      case "''${1:-apply}" in
+        apply)
+          apply_layout
+          ;;
+        watch)
+          apply_layout
+          niri msg -j event-stream 2>/dev/null | while IFS= read -r line; do
+            case "$line" in
+              *OutputsChanged*|*WorkspacesChanged*)
+                sleep 0.2
+                apply_layout
+                ;;
+            esac
+          done
+          ;;
+        *)
+          printf 'Usage: display-layout {apply|watch}\n' >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+
+  projectorMode = pkgs.writeShellApplication {
+    name = "projector-mode";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.fuzzel
+      pkgs.jq
+      pkgs.libnotify
+      pkgs.niri
+      pkgs.util-linux
+    ];
+    text = ''
+      set -euo pipefail
+
+      INTERNAL="eDP-1"
+      RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/tmp}"
+      WATCH_PID_FILE="$RUNTIME_DIR/projector-watch.pid"
+
+      stop_watcher() {
+        if [ -f "$WATCH_PID_FILE" ]; then
+          local old_pid
+          old_pid="$(cat "$WATCH_PID_FILE" 2>/dev/null || true)"
+          if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+            kill "$old_pid" 2>/dev/null || true
+          fi
+          rm -f "$WATCH_PID_FILE"
+        fi
+      }
+
+      start_unplug_watcher() {
+        local target="$1"
+        stop_watcher
+        setsid -f "$0" _watch "$target" </dev/null >/dev/null 2>&1
+      }
+
+      if [ "''${1:-}" = "_watch" ]; then
+        target="''${2:-}"
+        [ -n "$target" ] || exit 0
+        printf '%s\n' "$$" > "$WATCH_PID_FILE"
+        trap 'rm -f "$WATCH_PID_FILE"' EXIT
+        niri msg -j event-stream 2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            *WorkspacesChanged*|*OutputsChanged*)
+              ext_alive="$(niri msg -j outputs 2>/dev/null | jq -r --arg o "$target" 'if has($o) and .[$o].current_mode != null then "yes" else "no" end' 2>/dev/null || printf 'no')"
+              if [ "$ext_alive" != "yes" ]; then
+                niri msg output "$INTERNAL" on >/dev/null 2>&1 || true
+                notify-send "Display" "Зовнішній екран відключено — повернено $INTERNAL" || true
+                exit 0
+              fi
+              ;;
+          esac
+        done
+        exit 0
       fi
 
-      exec "$browser"
+      outputs_json="$(niri msg -j outputs 2>/dev/null || printf '{}')"
+      internal_on="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" '.[$i].current_mode != null')"
+      ext="$(printf '%s' "$outputs_json" | jq -r --arg i "$INTERNAL" 'keys[] | select(. != $i)' | head -n1 || true)"
+
+      if [ -z "$ext" ]; then
+        stop_watcher
+        if [ "$internal_on" != "true" ]; then
+          niri msg output "$INTERNAL" on >/dev/null 2>&1 || true
+          notify-send "Display" "Увімкнено екран ноутбука ($INTERNAL)" || true
+        else
+          notify-send "Display" "Зовнішній дисплей не підключено" || true
+        fi
+        exit 0
+      fi
+
+      ext_on="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '.[$o].current_mode != null')"
+      ext_res="$(printf '%s' "$outputs_json" | jq -r --arg o "$ext" '
+        .[$o] as $d |
+        if $d.current_mode != null then
+          "\($d.modes[$d.current_mode].width)x\($d.modes[$d.current_mode].height)"
+        elif ($d.modes | length) > 0 then
+          "\($d.modes[0].width)x\($d.modes[0].height)"
+        else
+          ""
+        end
+      ')"
+
+      current_state="extend"
+      if [ "$ext_on" = "true" ] && [ "$internal_on" != "true" ]; then
+        current_state="external-only"
+      elif [ "$ext_on" != "true" ] && [ "$internal_on" = "true" ]; then
+        current_state="laptop-only"
+      fi
+
+      mark() {
+        if [ "$current_state" = "$1" ]; then
+          printf '  ●'
+        fi
+      }
+
+      mode="''${1:-menu}"
+      if [ "$mode" = "menu" ]; then
+        prompt="Display ($ext"
+        [ -n "$ext_res" ] && prompt="$prompt · $ext_res"
+        prompt="$prompt)  "
+
+        items=(
+          "󰍹  Extend (Розширений)$(mark extend)"
+          "󰐨  External Only (Тільки зовнішній)$(mark external-only)"
+          "󰌢  Laptop Only (Тільки ноутбук)$(mark laptop-only)"
+        )
+        if [ "$current_state" = "extend" ]; then
+          items+=(
+            "󰁔  Move Window → $ext"
+            "󰹑  Move Workspace → $ext"
+          )
+        fi
+
+        choice="$(printf '%s\n' "''${items[@]}" | fuzzel --dmenu --prompt "$prompt" --width 42 --lines "''${#items[@]}" || true)"
+        case "$choice" in
+          *Extend*) mode="extend" ;;
+          *External\ Only*) mode="external-only" ;;
+          *Laptop\ Only*) mode="laptop-only" ;;
+          *Move\ Window*) mode="move-window" ;;
+          *Move\ Workspace*) mode="move-workspace" ;;
+          *) exit 0 ;;
+        esac
+      fi
+
+      case "$mode" in
+        extend)
+          stop_watcher
+          niri msg output "$INTERNAL" on >/dev/null 2>&1 || true
+          niri msg output "$ext" on >/dev/null 2>&1 || true
+          if command -v display-layout >/dev/null 2>&1; then
+            display-layout apply >/dev/null 2>&1 || true
+          fi
+          notify-send "Display" "Розширений екран ($ext зліва)" || true
+          ;;
+        external-only|projector-only)
+          niri msg output "$ext" on >/dev/null 2>&1 || true
+          niri msg output "$ext" position auto >/dev/null 2>&1 || true
+          niri msg output "$INTERNAL" off >/dev/null 2>&1 || true
+          start_unplug_watcher "$ext"
+          notify-send "Display" "Тільки зовнішній екран ($ext)" || true
+          ;;
+        laptop-only)
+          stop_watcher
+          niri msg output "$INTERNAL" on >/dev/null 2>&1 || true
+          niri msg output "$ext" off >/dev/null 2>&1 || true
+          notify-send "Display" "Тільки ноутбук ($INTERNAL)" || true
+          ;;
+        move-window)
+          niri msg action move-window-to-monitor "$ext" >/dev/null 2>&1 || true
+          notify-send "Display" "Вікно перенесено на $ext" || true
+          ;;
+        move-workspace)
+          niri msg action move-workspace-to-monitor "$ext" >/dev/null 2>&1 || true
+          notify-send "Display" "Робочий стіл перенесено на $ext" || true
+          ;;
+      esac
     '';
   };
 
@@ -200,6 +425,7 @@ let
         }
 
         mouse {
+            accel-profile "${desk.mouse.accelProfile}"
             accel-speed ${fmtNum desk.mouse.accelSpeed}
         }
 
@@ -294,7 +520,7 @@ let
         Mod+Alt+D hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Keep Screen On" { spawn "screen-awake" "toggle"; }
         Mod+W hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Wallpaper Picker" { spawn "~/.config/niri/scripts/menu-control.sh" "wallpaper"; }
         Mod+Shift+T hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Theme Switcher" { spawn "~/.config/niri/scripts/menu-control.sh" "theme"; }
-        Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "open-zen"; }
+        Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "${u.browser}"; }
         Mod+N hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Notifications" { spawn "swaync-client" "-t"; }
         Mod+C hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Clipboard History" { spawn "~/.config/niri/scripts/menu-control.sh" "clipboard"; }
 
@@ -438,6 +664,7 @@ let
         Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { spawn-sh "mkdir -p ~/Pictures/Screenshots && file=\"$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png\" && grim \"$file\" && wl-copy < \"$file\" && notify-send \"Screenshot\" \"Saved to ~/Pictures/Screenshots\""; }
 
         Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+        Mod+P hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Display / Projector" { spawn "~/.config/niri/scripts/menu-control.sh" "display"; }
         Mod+Shift+P { power-off-monitors; }
     }
 
@@ -448,7 +675,8 @@ in
   home.packages = [
     ironbar
     wallTransition
-    openZen
+    displayLayout
+    projectorMode
   ];
 
   home.file.".config/niri/scripts" = {
@@ -472,6 +700,38 @@ in
       Nice = 19;
       IOSchedulingClass = "idle";
       CPUSchedulingPolicy = "idle";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  systemd.user.services.niri-display-layout = {
+    Unit = {
+      Description = "Keep external monitor positioned left of internal display and handle clamshell";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+    };
+    Service = {
+      ExecStart = "${displayLayout}/bin/display-layout watch";
+      Restart = "on-failure";
+      RestartSec = 2;
+      TimeoutStopSec = 3;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  systemd.user.services.polkit-gnome-authentication-agent-1 = {
+    Unit = {
+      Description = "PolicyKit Authentication Agent (GNOME)";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+    };
+    Service = {
+      ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+      Restart = "on-failure";
+      RestartSec = 2;
+      TimeoutStopSec = 3;
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };

@@ -12,6 +12,7 @@ pkgs.symlinkJoin {
           pkgs.bluez
           pkgs.util-linux
           pkgs.libnotify
+          pkgs.python3
         ]
       }"
   '';

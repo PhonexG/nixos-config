@@ -204,11 +204,10 @@ return {
     lazy = false,
     priority = 1000,
     config = function()
-      require("nordic").colorscheme({
-        italic = true,
+      require("nordic").setup({
         italic_comments = true,
-        minimal_mode = false,
       })
+      require("nordic").load()
       apply_rail_dark_highlights()
 
       vim.api.nvim_create_autocmd("ColorScheme", {

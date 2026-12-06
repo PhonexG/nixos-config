@@ -57,21 +57,25 @@ in
           font-size: ${toString barIcon}px;
       }
 
-      #bar .item-clock label,
-      #bar #clock-btn label,
-      .popup .status-message,
-      .popup .popup-toggle-btn,
-      .popup .popup-footer-btn label,
-      .popup-wifi .status-message,
-      .popup-bluetooth .status-message {
-          font-size: ${toString barSm}px;
-      }
-
-      .popup .popup-list-item label {
+      #bar popover .popup label {
           font-size: ${toString barSz}px;
       }
 
-      .popup .popup-header .popup-title {
+      #bar #clock-btn label,
+      #bar popover .popup .status-message,
+      #bar popover .popup .popup-toggle-btn,
+      #bar popover .popup .popup-toggle-btn label,
+      #bar popover .popup .popup-footer-btn label,
+      #bar popover .popup-wifi .status-message,
+      #bar popover .popup-bluetooth .status-message {
+          font-size: ${toString barSm}px;
+      }
+
+      #bar popover .popup .popup-list-item label {
+          font-size: ${toString barSz}px;
+      }
+
+      #bar popover .popup .popup-header .popup-title {
           font-size: ${toString barTitle}px;
       }
     '';

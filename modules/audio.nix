@@ -136,6 +136,7 @@ in
   # та коректний power_save контролера HDA.
   boot.extraModprobeConfig = ''
     options snd_hda_intel model=,103c:8c81 power_save=1 power_save_controller=Y
+    options btusb enable_autosuspend=0
   '';
 
   # Відв'язати LED F6/F9 від тригера внутрішньої карти ALSA, щоб PipeWire-скрипт
@@ -250,6 +251,22 @@ in
   hardware.bluetooth = {
     enable = bt.enable;
     powerOnBoot = bt.powerOnBoot;
+    settings = {
+      General = {
+        FastConnectable = true;
+        Experimental = true;
+      };
+      Policy = {
+        AutoEnable = bt.powerOnBoot;
+      };
+    };
+    input = {
+      General = {
+        ClassicBondedOnly = true;
+        IdleTimeout = 0;
+        UserspaceHID = true;
+      };
+    };
   };
 
   services.blueman.enable = bt.enable;

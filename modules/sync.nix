@@ -16,6 +16,10 @@ lib.mkIf sync.enable {
       description = "Rclone self-healing bisync for Google Drive";
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
+      unitConfig = {
+        ConditionUser = settings.user.name;
+        ConditionPathExists = "%h/.config/rclone/rclone-autofix.sh";
+      };
       path = with pkgs; [
         rclone
         bash
@@ -49,6 +53,7 @@ lib.mkIf sync.enable {
     timers.rclone-bisync = {
       description = "Run Rclone Bisync periodically (battery & Eco aware)";
       wantedBy = [ "timers.target" ];
+      unitConfig.ConditionUser = settings.user.name;
       timerConfig = {
         OnBootSec = sync.onBootDelay;
         OnUnitActiveSec = sync.interval;

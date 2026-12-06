@@ -10,6 +10,7 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.hyprlock
+      pkgs.jq
       pkgs.niri
       pkgs.procps
       pkgs.systemd
@@ -51,6 +52,11 @@ let
 
       is_screen_awake() {
         [[ "$(screen-awake --status)" == "on" ]]
+      }
+
+      has_external_output() {
+        ensure_niri_socket
+        niri msg -j outputs 2>/dev/null | jq -e 'keys | any(. != "eDP-1")' >/dev/null 2>&1
       }
 
       sync_eco_bar() {
@@ -118,8 +124,8 @@ let
           ;;
         after-resume)
           niri_action power-on-monitors
-          # Instant F6/F9 mute LED recovery after resume without 5s background polling
-          systemctl --user kill -s USR1 audio-led-sync.service >/dev/null 2>&1 || true
+          # Instant F6/F9 mute LED recovery after resume without killing child `pactl subscribe`
+          systemctl --user kill --kill-whom=main -s USR1 audio-led-sync.service >/dev/null 2>&1 || true
           sync_eco_bar
           ;;
         lock)
@@ -127,11 +133,22 @@ let
           cmd_lock "$@"
           ;;
         lid-close)
-          if is_caffeine_active; then
+          if has_external_output; then
+            ensure_niri_socket
+            for ext in $(niri msg -j outputs 2>/dev/null | jq -r 'keys[] | select(. != "eDP-1")' || true); do
+              niri msg output "$ext" on >/dev/null 2>&1 || true
+            done
+            niri msg output eDP-1 off >/dev/null 2>&1 || true
+          elif is_caffeine_active; then
             niri_action power-off-monitors
           fi
           ;;
         lid-open)
+          ensure_niri_socket
+          niri msg output eDP-1 on >/dev/null 2>&1 || true
+          if command -v display-layout >/dev/null 2>&1; then
+            display-layout apply >/dev/null 2>&1 || true
+          fi
           niri_action power-on-monitors
           ;;
         sync-bar)

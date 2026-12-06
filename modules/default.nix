@@ -10,6 +10,7 @@
     ./power.nix
     ./audio.nix
     ./storage.nix
+    ./gaming.nix
 
     # --- Графічна сесія та шрифти ---
     ./desktop.nix

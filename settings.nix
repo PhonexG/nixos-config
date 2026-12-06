@@ -121,6 +121,7 @@
     };
 
     mouse = {
+      accelProfile = "flat";
       accelSpeed = 0.2;
     };
   };
@@ -219,6 +220,10 @@
       onBootDelay = "3m";
       skipBelowBatteryPercent = 20; # Не запускати авто-синк при заряді <= 20% від батареї
     };
+
+    gaming = {
+      enable = true;
+    };
   };
 
   # ----------------------------------------------------------------------------
@@ -232,7 +237,6 @@
       pkgs: with pkgs; [
         telegram-desktop
         obsidian
-        steam
         mpv
         ffmpeg
       ];
@@ -241,7 +245,6 @@
     cli =
       pkgs: with pkgs; [
         starship
-        neovim
         micro
         nix-index
         nix-output-monitor

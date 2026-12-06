@@ -87,6 +87,7 @@ in
       grim
       slurp
       swappy
+      loupe
       brightnessctl
       playerctl
       libnotify

@@ -10,20 +10,23 @@ let
   toggleEco = pkgs.callPackage ../scripts/toggle-eco.nix { inherit settings; };
 
   startupDisableDevices = lib.concatStringsSep " " (
-    lib.optional (
-      settings.features.bluetooth.enable && !settings.features.bluetooth.powerOnBoot
-    ) "bluetooth"
-    ++ lib.optional (!settings.features.wwan.enable) "wwan"
+    lib.optional (!settings.features.wwan.enable) "wwan"
   );
 
   batIdleDisableDevices = lib.concatStringsSep " " (
-    lib.optional settings.features.bluetooth.enable "bluetooth"
-    ++ lib.optional (!settings.features.wwan.enable) "wwan"
+    lib.optional (!settings.features.wwan.enable) "wwan"
   );
 in
 {
   # Драйвер HP BIOS WMI для читання параметрів через sysfs
   boot.kernelModules = [ "hp-bioscfg" ];
+
+  # Якщо 5G WWAN модем вимкнений у settings.nix, блокуємо драйвер mtk_t7xx,
+  # інакше модем лишається в стані active і зриває s2idle-сон з таймаутом (-110).
+  boot.blacklistedKernelModules = lib.optional (!settings.features.wwan.enable) "mtk_t7xx";
+  boot.extraModprobeConfig = lib.mkIf (!settings.features.wwan.enable) ''
+    install mtk_t7xx /bin/false
+  '';
 
   services.power-profiles-daemon.enable = false;
 
@@ -60,12 +63,15 @@ in
 
       USB_AUTOSUSPEND = 1;
       USB_EXCLUDE_AUDIO = 1; # Запобігає клацанням у USB-C навушниках/ЦАП
+      USB_EXCLUDE_BTUSB = 1; # Запобігає затримкам та залипанням BT HID клавіатур/мишок
+      USB_DENYLIST = "0e8d:223c"; # MediaTek MT7922 Bluetooth adapter
 
       SATA_LINKPWR_ON_AC = "med_power_with_dipm";
       SATA_LINKPWR_ON_BAT = "med_power_with_dipm";
 
       PCIE_ASPM_ON_AC = "default";
-      PCIE_ASPM_ON_BAT = "powersupersave";
+      # "powersupersave" на AMD Rembrandt викликає PCIe AER UnsupReq на NVMe та ризик збоїв SMU/D3hot після s2idle
+      PCIE_ASPM_ON_BAT = "default";
 
       AHCI_RUNTIME_PM_ON_AC = "auto";
       AHCI_RUNTIME_PM_ON_BAT = "auto";
@@ -104,6 +110,8 @@ in
     # MediaTek T700 5G WWAN modem (mtk_t7xx)
     ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x14c3", ATTR{device}=="0x4d75", TEST=="power/wakeup", ATTR{power/wakeup}="disabled"
     ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x14c3", ATTR{device}=="0x4d75", TEST=="power/control", ATTR{power/control}="auto"
+    # MediaTek MT7922 Bluetooth USB adapter: disable autosuspend for low-latency HID
+    ACTION=="add|bind", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="223c", TEST=="power/control", ATTR{power/control}="on"
     # Після 85-tlp.rules: утримувати активний Eco Mode консистентним при підключенні/відключенні AC
     ACTION=="change", SUBSYSTEM=="power_supply", KERNEL!="hidpp_battery*", TEST=="/run/eco-mode/active", RUN+="${toggleEco}/bin/toggle-eco --reapply"
   '';
@@ -129,7 +137,7 @@ in
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend";
     HandleLidSwitchExternalPower = "suspend";
-    HandleLidSwitchDocked = "suspend";
+    HandleLidSwitchDocked = "ignore";
     HandlePowerKey = "suspend";
     HandleSuspendKey = "suspend";
     LidSwitchIgnoreInhibited = "no";

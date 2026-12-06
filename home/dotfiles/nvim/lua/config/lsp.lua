@@ -1,14 +1,17 @@
--- Treesitter (grammars are pre-built by Nix)
--- lazy.nvim disables built-in plugin loading, so load nvim-treesitter explicitly
--- to register query predicates (e.g. set-lang-from-info-string! for markdown docs).
+-- Treesitter (grammars are pre-built by Nix; Neovim 0.12 uses built-in vim.treesitter.start)
 local ok_ts, ts = pcall(require, "nvim-treesitter")
 if ok_ts then
   ts.setup()
-  require("nvim-treesitter.configs").setup({
-    highlight = { enable = true },
-    indent = { enable = true },
-  })
 end
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("nix_treesitter", { clear = true }),
+  callback = function(ev)
+    if pcall(vim.treesitter.start, ev.buf) and ok_ts then
+      vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
+  end,
+})
 
 -- Remove Neovim 0.11 default `gr*` mappings so `gr` (references) fires without timeout delay
 for _, lhs in ipairs({ "grn", "gra", "grr", "gri", "grt" }) do

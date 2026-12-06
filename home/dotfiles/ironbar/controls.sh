@@ -272,11 +272,14 @@ def wifi_connect(idx_str):
         sync_wifi_vars()
         return
     ssid = entry["ssid"]
+    short = truncate_name(ssid, 18)
     if entry.get("in_use"):
+        set_var("wifi_status_msg", f"Already connected to {short}")
+        set_var("wifi_status_show", "true")
+        time.sleep(1.0)
         sync_wifi_vars()
         return
 
-    short = truncate_name(ssid, 18)
     set_var("wifi_status_msg", f"Connecting to {short}…")
     set_var("wifi_status_show", "true")
     res = run_cmd(["nmcli", "dev", "wifi", "connect", ssid], timeout=20)
@@ -419,6 +422,8 @@ def bt_toggle_power():
     if "Powered: yes" in bt_show:
         run_cmd(["bluetoothctl", "power", "off"], timeout=4)
     else:
+        if shutil.which("rfkill"):
+            run_cmd(["rfkill", "unblock", "bluetooth"], timeout=3)
         run_cmd(["bluetoothctl", "power", "on"], timeout=4)
     time.sleep(0.2)
     sync_bt_vars()
@@ -500,20 +505,28 @@ ironbar_instance_id() {
   printf '%s' "${pid:-0}"
 }
 
-case "$action" in
-  wifi-icon)
+emit_wifi_icon() {
+  local radio devs
+  radio="$(nmcli radio wifi 2>/dev/null || true)"
+  devs="$(nmcli -t -f TYPE,STATE,CONNECTION device status 2>/dev/null || true)"
+  if [[ "$radio" == "disabled" ]]; then
+    printf '<span foreground="#8b95a7">󰤮</span>\n'
+  elif grep -Eq '^(802-11-wireless|wifi):connected:' <<<"$devs"; then
+    printf '󰤨\n'
+  elif grep -Eq '^(802-3-ethernet|ethernet):connected:' <<<"$devs"; then
+    printf '󰈀\n'
+  else
+    printf '<span foreground="#8b95a7">󰤯</span>\n'
+  fi
+}
+
+sync_wifi_locked() {
+  local lock_file="$runtime_dir/ironbar-wifi.lock"
+  (
+    flock -w 5 9 || exit 0
+    local radio devs wifi_sig wifi_state_file wifi_conn eth_conn wifi_tip
     radio="$(nmcli radio wifi 2>/dev/null || true)"
     devs="$(nmcli -t -f TYPE,STATE,CONNECTION device status 2>/dev/null || true)"
-    if [[ "$radio" == "disabled" ]]; then
-      printf '<span foreground="#8b95a7">󰤮</span>\n'
-    elif grep -Eq '^(802-11-wireless|wifi):connected:' <<<"$devs"; then
-      printf '󰤨\n'
-    elif grep -Eq '^(802-3-ethernet|ethernet):connected:' <<<"$devs"; then
-      printf '󰈀\n'
-    else
-      printf '<span foreground="#8b95a7">󰤯</span>\n'
-    fi
-    # Only update popup & tooltip ironvars when Wi-Fi state or Ironbar PID changes
     wifi_sig="$(ironbar_instance_id)|${radio}|${devs}"
     wifi_state_file="$runtime_dir/ironbar-wifi.state"
     if [[ ! -f "$wifi_state_file" ]] || [[ "$(<"$wifi_state_file")" != "$wifi_sig" ]]; then
@@ -534,6 +547,41 @@ case "$action" in
       fi
       ironbar var set wifi_summary "$wifi_tip" >/dev/null 2>&1 || true
     fi
+  ) 9>"$lock_file"
+}
+
+case "$action" in
+  wifi-icon)
+    emit_wifi_icon
+    sync_wifi_locked
+    exit 0
+    ;;
+  wifi-watch)
+    emit_wifi_icon
+    sync_wifi_locked
+    nmcli monitor 2>/dev/null | while IFS= read -r line; do
+      case "${line,,}" in
+        *wi-fi*|*wifi*|*wireless*|*ethernet*|*connected*|*disconnected*|*unavailable*|*connectivity*|*enabled*|*disabled*)
+          emit_wifi_icon
+          sync_wifi_locked
+          ;;
+      esac
+    done
+    exit 0
+    ;;
+  wifi-popup)
+    ironbar bar main toggle-popup wifi >/dev/null 2>&1 || true
+    (
+      flock -w 5 9 || exit 0
+      run_popup_helper wifi-sync >/dev/null 2>&1 || true
+    ) 9>"$runtime_dir/ironbar-wifi.lock" &
+    exit 0
+    ;;
+  wifi-sync|wifi-toggle-power|wifi-refresh|wifi-connect)
+    (
+      flock -w 5 9 || exit 0
+      run_popup_helper "$action" "${2:-}" >/dev/null
+    ) 9>"$runtime_dir/ironbar-wifi.lock"
     exit 0
     ;;
   wifi-summary)
@@ -552,10 +600,6 @@ case "$action" in
     else
       printf 'Network: Disconnected\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi\n'
     fi
-    exit 0
-    ;;
-  wifi-sync|wifi-toggle-power|wifi-refresh|wifi-connect)
-    run_popup_helper "$action" "${2:-}" >/dev/null
     exit 0
     ;;
   bluetooth-icon)

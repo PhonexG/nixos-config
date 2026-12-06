@@ -127,11 +127,16 @@ run_theme() {
   /etc/nixos/scripts/theme-switcher.sh
 }
 
+run_display() {
+  projector-mode menu
+}
+
 case "$mode" in
   launcher|apps|drun) run_launcher ;;
   power) run_power ;;
   wallpaper|wall) run_wallpaper ;;
   theme|themes) run_theme ;;
   clipboard|clip) run_clipboard ;;
+  display|projector) run_display ;;
   *) notify-send 'Menu' "Unknown mode: $mode" || true; exit 1 ;;
 esac
