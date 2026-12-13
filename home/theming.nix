@@ -12,7 +12,7 @@ let
   barSz = f.sizes.bar;
   barSm = lib.max 8 (barSz - 1);
   barTitle = barSz + 1;
-  barIcon = barSz + 3;
+  barIcon = barSz + 1;
   notifSz = f.sizes.notifications;
   notifSm = lib.max 8 (notifSz - 1);
   notifTitle = notifSz + 1;
@@ -48,16 +48,23 @@ in
           font-size: ${toString barSz}px;
       }
 
-      #bar .bar-icon label,
-      #bar .volume label,
-      #bar .bluetooth label,
+      #bar .bar-icon > button label,
+      #bar .bar-icon.item-speaker > box > label,
+      #bar .bluetooth > button label,
       #tray-toggle-btn label {
           font-family: "Symbols Nerd Font Mono", "${f.mono}", monospace;
           font-size: ${toString barIcon}px;
       }
 
+      #bar popover label,
       #bar popover .popup label {
+          font-family: "${f.mono}", monospace;
           font-size: ${toString barSz}px;
+      }
+
+      #bar popover .popup .stats {
+          font-family: "JetBrainsMono Nerd Font Mono", "${f.mono}", monospace;
+          font-size: ${toString barSm}px;
       }
 
       #bar #clock-btn label,

@@ -79,15 +79,22 @@ if [ -f "$HOME/.config/rclone/rclone.conf" ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 3. Antigravity Settings
+# 3. Craft Apps (WordCraft / DeckCraft flake) & Gemini Config
 # ------------------------------------------------------------------------------
-echo "-> [3/4] Collecting Antigravity settings..."
-if [ -d "$HOME/.gemini/antigravity-acp" ]; then
-    mkdir -p "$WORK_DIR/gemini/antigravity-acp"
-    [ -f "$HOME/.gemini/antigravity-acp/settings.json" ] && \
-        cp "$HOME/.gemini/antigravity-acp/settings.json" "$WORK_DIR/gemini/antigravity-acp/"
-    [ -f "$HOME/.gemini/antigravity-acp/session_titles.json" ] && \
-        cp "$HOME/.gemini/antigravity-acp/session_titles.json" "$WORK_DIR/gemini/antigravity-acp/"
+echo "-> [3/4] Collecting craft-apps and Gemini config..."
+if [ -d "$HOME/craft-apps" ]; then
+    mkdir -p "$WORK_DIR/craft-apps"
+    safe_rsync -a \
+        --exclude='result*' \
+        --exclude='.git' \
+        "$HOME/craft-apps/" "$WORK_DIR/craft-apps/"
+fi
+if [ -d "$HOME/.gemini/config" ]; then
+    mkdir -p "$WORK_DIR/gemini/config"
+    [ -d "$HOME/.gemini/config/skills" ] && \
+        safe_rsync -a "$HOME/.gemini/config/skills" "$WORK_DIR/gemini/config/"
+    [ -d "$HOME/.gemini/config/rules" ] && \
+        safe_rsync -a "$HOME/.gemini/config/rules" "$WORK_DIR/gemini/config/"
 fi
 
 # ------------------------------------------------------------------------------
@@ -126,9 +133,14 @@ if [ -f "$BACKUP_ROOT/config/rclone/rclone.conf" ]; then
     fi
 fi
 
-# 2. Restore Antigravity ACP settings
+# 2. Restore Craft Apps & Gemini config
+if [ -d "$BACKUP_ROOT/craft-apps" ]; then
+    echo "-> Restoring ~/craft-apps ..."
+    mkdir -p "$TARGET_HOME/craft-apps"
+    cp -a "$BACKUP_ROOT/craft-apps/." "$TARGET_HOME/craft-apps/"
+fi
 if [ -d "$BACKUP_ROOT/gemini" ]; then
-    echo "-> Restoring Antigravity settings into ~/.gemini/ ..."
+    echo "-> Restoring Gemini settings into ~/.gemini/ ..."
     mkdir -p "$TARGET_HOME/.gemini"
     cp -a "$BACKUP_ROOT/gemini/." "$TARGET_HOME/.gemini/"
 fi
@@ -153,6 +165,9 @@ echo "=================================================================="
 echo " Restore completed successfully!"
 echo " To apply the system configuration now, run:"
 echo "   sudo nixos-rebuild switch --flake /etc/nixos#nixos"
+if [ -d "$TARGET_HOME/craft-apps" ]; then
+    echo "   nix profile add ~/craft-apps#wordcraft ~/craft-apps#deckcraft"
+fi
 if [ "$RCLONE_NEEDS_AUTH" -eq 1 ]; then
     echo ""
     echo " Rclone credentials were intentionally omitted from this backup."

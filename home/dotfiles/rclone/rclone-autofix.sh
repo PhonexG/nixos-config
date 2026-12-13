@@ -242,6 +242,9 @@ run_sync() {
     --resilient "${SYNC_ARGS[@]}"
 }
 
+# Pre-warm OAuth2 token after sleep before bisync runs strict listing march.
+rclone about "$REMOTE" --timeout 15s --contimeout 10s >/dev/null 2>&1 || true
+
 # Capture rclone's exit code separately from tee and inspect only this run's log.
 if run_sync 2>&1 | tee -a "$LOG_FILE" "$TEMP_RUN_LOG"; then
   RUN_STATUS=("${PIPESTATUS[@]}")
@@ -249,6 +252,19 @@ else
   RUN_STATUS=("${PIPESTATUS[@]}")
 fi
 EXIT_CODE=${RUN_STATUS[0]}
+
+if [[ $EXIT_CODE -ne 0 ]] && grep -q "Error is retryable without --resync" "$TEMP_RUN_LOG"; then
+  log "Повторна спроба rclone bisync через 5с (retryable error)..."
+  sleep 5
+  rclone about "$REMOTE" --timeout 15s --contimeout 10s >/dev/null 2>&1 || true
+  : > "$TEMP_RUN_LOG"
+  if run_sync 2>&1 | tee -a "$LOG_FILE" "$TEMP_RUN_LOG"; then
+    RUN_STATUS=("${PIPESTATUS[@]}")
+  else
+    RUN_STATUS=("${PIPESTATUS[@]}")
+  fi
+  EXIT_CODE=${RUN_STATUS[0]}
+fi
 
 if [[ ${RUN_STATUS[1]} -ne 0 ]]; then
   printf 'Помилка: не вдалося записати журнал rclone.\n' >&2

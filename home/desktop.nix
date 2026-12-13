@@ -15,29 +15,49 @@ let
   ironbar = import ./ironbar-package.nix { inherit pkgs; };
   wallTransition = import ./wall-transition { inherit pkgs; };
 
-  screenshotAnnotate = pkgs.writeShellApplication {
-    name = "screenshot-annotate";
+  screenshotTool = pkgs.writeShellApplication {
+    name = "screenshot-tool";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.gnugrep
-      pkgs.niri
+      pkgs.grim
+      pkgs.slurp
       pkgs.satty
       pkgs.wl-clipboard
     ];
     text = ''
-      mkdir -p "$HOME/Pictures/Screenshots"
-      if ! wl-paste --list-types 2>/dev/null | grep -qx 'image/png'; then
-        niri msg action screenshot-screen --write-to-disk false >/dev/null 2>&1 || true
-        for _ in 1 2 3 4 5 6 7 8 9 10; do
-          wl-paste --list-types 2>/dev/null | grep -qx 'image/png' && break
-          sleep 0.05
-        done
-      fi
-      wl-paste --type image/png | satty \
-        --filename - \
-        --output-filename "$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png" \
-        --copy-command wl-copy \
-        --early-exit
+      set -euo pipefail
+      mode="''${1:-region-copy}"
+      case "$mode" in
+        region-copy)
+          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
+          [ -n "$geom" ] || exit 0
+          grim -g "$geom" - | wl-copy --type image/png
+          ;;
+        region-save)
+          mkdir -p "$HOME/Pictures/Screenshots"
+          out="$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png"
+          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
+          [ -n "$geom" ] || exit 0
+          grim -g "$geom" "$out"
+          wl-copy --type image/png < "$out"
+          ;;
+        annotate)
+          mkdir -p "$HOME/Pictures/Screenshots"
+          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
+          [ -n "$geom" ] || exit 0
+          grim -g "$geom" - | satty \
+            --filename - \
+            --default-hide-toolbars \
+            --output-filename "$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png" \
+            --copy-command wl-copy \
+            --early-exit \
+            --actions-on-enter save-to-clipboard,exit
+          ;;
+        *)
+          printf 'Usage: screenshot-tool {region-copy|region-save|annotate}\n' >&2
+          exit 2
+          ;;
+      esac
     '';
   };
 
@@ -340,15 +360,15 @@ let
   swayosdCss = pkgs.writeText "swayosd-style.css" ''
     /* Bottom-center OSD (font & size managed in /etc/nixos/settings.nix) */
     window#osd {
-        min-width: 180px;
-        border-radius: 6px;
+        min-width: 132px;
+        border-radius: 999px;
         border: 1px solid #3b4252;
         background: #252a34;
         box-shadow: none;
     }
 
     window#osd #container {
-        margin: 4px 8px;
+        margin: 3px 9px;
     }
 
     window#osd image,
@@ -356,14 +376,20 @@ let
         color: #cfd6e2;
     }
 
+    window#osd image {
+        -gtk-icon-size: 14px;
+        min-width: 14px;
+        min-height: 14px;
+    }
+
     window#osd label {
         font-family: "${f.mono}", monospace;
         font-size: ${toString f.sizes.osd}px;
-        min-width: 32px;
+        min-width: 24px;
     }
 
     window#osd progressbar {
-        min-width: 96px;
+        min-width: 72px;
         min-height: 3px;
         background: transparent;
         border: none;
@@ -437,6 +463,7 @@ let
         mouse {
             accel-profile "${desk.mouse.accelProfile}"
             accel-speed ${builtins.toJSON desk.mouse.accelSpeed}
+            scroll-factor ${builtins.toJSON desk.mouse.scrollFactor}
         }
 
         focus-follows-mouse max-scroll-amount="0%"
@@ -532,6 +559,8 @@ let
         Mod+Shift+R hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Reload Session" { spawn "~/.config/niri/scripts/reload-session.sh"; }
 
         XF86AudioMicMute     allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+        Shift+XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+"; }
+        Shift+XF86AudioLowerVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"; }
         XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
         XF86AudioLowerVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
         XF86AudioMute        allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
@@ -663,10 +692,13 @@ let
         Mod+V       { toggle-window-floating; }
         Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
-        Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Interactive Screenshot" { screenshot; }
-        Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Annotate in Satty" { spawn "screenshot-annotate"; }
-        Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { screenshot-screen; }
-        Alt+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window Save + Copy" { screenshot-window; }
+        Print          hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Clipboard" { spawn "screenshot-tool" "region-copy"; }
+        Ctrl+Print     hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Save + Copy" { spawn "screenshot-tool" "region-save"; }
+        Shift+Print    hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Annotate (Satty)" { spawn "screenshot-tool" "annotate"; }
+        Mod+Print      hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Save + Copy" { screenshot-screen; }
+        Mod+Ctrl+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Clipboard" { screenshot-screen write-to-disk=false; }
+        Alt+Print      hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Save + Copy" { screenshot-window; }
+        Alt+Ctrl+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Clipboard" { screenshot-window write-to-disk=false; }
 
         Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
         Mod+P hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Display / Projector" { spawn "~/.config/niri/scripts/menu-control.sh" "display"; }
@@ -682,7 +714,7 @@ in
     wallTransition
     displayLayout
     projectorMode
-    screenshotAnnotate
+    screenshotTool
   ];
 
   home.file.".config/niri/scripts" = {

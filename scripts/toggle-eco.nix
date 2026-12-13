@@ -17,6 +17,7 @@ pkgs.writeShellApplication {
     brightnessctl
     util-linux
     libnotify
+    swayosd
     bluez
     procps
     tlp
@@ -83,13 +84,31 @@ pkgs.writeShellApplication {
         ironbar var set eco_mode "$val" >/dev/null 2>&1 || true
     }
 
-    notify() {
+    show_osd() {
+      local icon="$1"
+      local text="$2"
+      local sock="" wayland=""
+      for sock in "$TARGET_RUNTIME"/wayland-[0-9]*; do
+        [ -S "$sock" ] || continue
+        wayland="$(basename "$sock")"
+        break
+      done
+
+      if [ -n "$wayland" ]; then
+        if run_as_user env \
+          WAYLAND_DISPLAY="$wayland" \
+          PATH="/etc/profiles/per-user/$TARGET_USER/bin:/run/current-system/sw/bin:$PATH" \
+          swayosd-client --custom-icon "$icon" --custom-message "$text" >/dev/null 2>&1; then
+          return 0
+        fi
+      fi
+
       run_as_user notify-send \
         -h string:x-canonical-private-synchronous:eco-mode \
         -a "Power Mode" \
-        -i "$3" \
-        -t 3500 \
-        "$1" "$2" >/dev/null 2>&1 || true
+        -i "$icon" \
+        -t 2500 \
+        "Power Mode" "$text" >/dev/null 2>&1 || true
     }
 
     is_on_ac() {
@@ -325,20 +344,7 @@ pkgs.writeShellApplication {
       rm -f "$LEGACY_STATE"
 
       sync_bar
-
-      sleep 0.8
-      local watts max_ghz summary
-      watts="$(get_power)"
-      max_ghz="$(awk -v m="${toString eco.cpuMaxFreqMhz}" 'BEGIN { printf "%.1f GHz", m / 1000 }')"
-      summary="Увімкнено • 60 Hz плавно • ≤$max_ghz"
-      if [ "$ECO_ABM_LEVEL" -ge 0 ]; then
-        summary="$summary • ABM $ECO_ABM_LEVEL"
-      fi
-
-      notify \
-        "🌱 Eco Mode" \
-        "$summary"$'\n'"Споживання: $watts" \
-        "battery-level-80-symbolic"
+      show_osd "power-profile-power-saver-symbolic" "Eco Mode · ON"
     }
 
     disable_eco() {
@@ -382,15 +388,7 @@ pkgs.writeShellApplication {
       rm -f "$STATE_DIR/prev-brightness" "$STATE_DIR/prev-abm" "$STATE_DIR/disabled-bt"
 
       sync_bar
-
-      sleep 0.8
-      local watts
-      watts="$(get_power)"
-
-      notify \
-        "⚡ Balanced Mode" \
-        "Eco вимкнено • TLP профіль відновлено"$'\n'"Споживання: $watts" \
-        "battery-charging"
+      show_osd "power-profile-balanced-symbolic" "Eco Mode · OFF"
     }
 
     reapply_eco() {

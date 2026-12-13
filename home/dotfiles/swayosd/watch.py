@@ -48,11 +48,11 @@ def audio_state():
     match = re.fullmatch(r"Volume:\s+([0-9]+(?:\.[0-9]+)?)(\s+\[MUTED\])?\s*", result.stdout)
     if result.returncode or not match:
         return None
-    volume = float(match[1])
+    volume = round(float(match[1]), 2)
     return (volume, bool(match[2])) if math.isfinite(volume) else None
 
 
-def mic_mute_state():
+def mic_state():
     result = subprocess.run(
         ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"],
         capture_output=True, text=True, timeout=2, check=False,
@@ -60,7 +60,7 @@ def mic_mute_state():
     match = re.fullmatch(r"Volume:\s+([0-9]+(?:\.[0-9]+)?)(\s+\[MUTED\])?\s*", result.stdout)
     if result.returncode or not match:
         return None
-    volume = float(match[1])
+    volume = round(float(match[1]), 2)
     return (volume, bool(match[2])) if math.isfinite(volume) else None
 
 
@@ -94,33 +94,48 @@ def audio_feedback(state):
     percent = round(volume * 100)
     level = "muted" if muted or percent == 0 else (
         "low" if percent <= 33 else "medium" if percent <= 66 else "high")
-    return (f"audio-volume-{level}-symbolic", 0.0 if muted else volume,
+    return ("progress", f"audio-volume-{level}-symbolic", 0.0 if muted else volume,
             "Muted" if muted else f"{percent}%")
 
 
-def mic_feedback(state):
+def mic_mute_feedback(state):
     volume, muted = state
     if muted:
-        return ("microphone-sensitivity-muted-symbolic", 0.0, "Mic Off")
-    return ("microphone-sensitivity-high-symbolic", min(1.0, max(0.0, volume)), "Mic On")
+        return ("message", "microphone-sensitivity-muted-symbolic", "Mic Off")
+    return ("message", "microphone-sensitivity-high-symbolic", f"Mic {round(volume * 100)}%")
+
+
+def mic_volume_feedback(state):
+    volume, muted = state
+    percent = round(volume * 100)
+    level = "muted" if muted or percent == 0 else (
+        "low" if percent <= 33 else "medium" if percent <= 66 else "high")
+    return ("progress", f"microphone-sensitivity-{level}-symbolic",
+            0.0 if muted else min(1.0, max(0.0, volume)),
+            "Mic Off" if muted else f"{percent}%")
 
 
 def brightness_feedback(state):
     current, maximum = state
     fraction = current / maximum
-    return ("display-brightness-symbolic", fraction, f"{round(fraction * 100)}%")
+    return ("progress", "display-brightness-symbolic", fraction, f"{round(fraction * 100)}%")
 
 
 def show_feedback(feedback):
-    icon, fraction, text = feedback
-    # SwayOSD 0.2.1/GLib omits a zero-valued double from its parsed options.
-    progress = min(1.0, max(0.0001, fraction))
-    result = subprocess.run(
-        ["swayosd-client", "--custom-icon", icon,
-         "--custom-progress", f"{progress:.4f}",
-         "--custom-progress-text", text],
-        capture_output=True, text=True, timeout=2, check=False,
-    )
+    kind = feedback[0]
+    if kind == "message":
+        _, icon, text = feedback
+        cmd = ["swayosd-client", "--custom-icon", icon, "--custom-message", text]
+    else:
+        _, icon, fraction, text = feedback
+        # SwayOSD 0.2.1/GLib omits a zero-valued double from its parsed options.
+        progress = min(1.0, max(0.0001, fraction))
+        cmd = [
+            "swayosd-client", "--custom-icon", icon,
+            "--custom-progress", f"{progress:.4f}",
+            "--custom-progress-text", text,
+        ]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=2, check=False)
     if result.returncode:
         print(f"OSD unavailable: {result.stderr.strip()}", file=sys.stderr, flush=True)
 
@@ -139,7 +154,7 @@ def stop_proc(proc):
 def main():
     device = backlight_device()
     previous_audio = audio_state()
-    previous_mic = mic_mute_state()
+    previous_mic = mic_state()
     previous_brightness = brightness_state(device)
     audio_sched = EventSchedule(AUDIO_COALESCE)
     mic_sched = EventSchedule(MIC_COALESCE)
@@ -197,11 +212,15 @@ def main():
                         previous_audio = state
 
                 if mic_sched.deadline is not None and now >= mic_sched.deadline:
-                    state = mic_mute_state()
+                    state = mic_state()
                     mic_sched.complete(time.monotonic())
                     if state is not None:
-                        if previous_mic is not None and state[1] != previous_mic[1]:
-                            show_feedback(mic_feedback(state))
+                        if previous_mic is None:
+                            show_feedback(mic_mute_feedback(state))
+                        elif state[1] != previous_mic[1]:
+                            show_feedback(mic_mute_feedback(state))
+                        elif abs(state[0] - previous_mic[0]) >= 0.01:
+                            show_feedback(mic_volume_feedback(state))
                         previous_mic = state
 
                 if bright_sched.deadline is not None and now >= bright_sched.deadline:

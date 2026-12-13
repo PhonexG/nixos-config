@@ -82,17 +82,17 @@ window,
     padding: 0;
 }
 
-#bar .bar-icon.item-speaker label {
+#bar .bar-icon.item-speaker > box > label {
     margin: 0;
-    padding: 0 0 0 5px;
+    padding: 0 0 0 6px;
 }
 
-#bar .bar-icon label,
-#bar .volume label,
-#bar .bluetooth label,
+#bar .bar-icon > button label,
+#bar .bar-icon.item-speaker > box > label,
+#bar .bluetooth > button label,
 #tray-toggle-btn label {
     font-family: "Symbols Nerd Font Mono", "JetBrainsMono Nerd Font Mono", monospace;
-    font-size: 15px;
+    font-size: 13px;
     color: @fg_primary;
 }
 
@@ -146,7 +146,7 @@ window,
     min-width: 0;
     min-height: 0;
     margin: 2px 3px;
-    padding: 5px;
+    padding: 6px;
 }
 
 #bar .tray button box,
@@ -214,10 +214,21 @@ window,
 }
 
 /* Popups, context menus, and tooltips (GTK4) */
+popover,
+popover.background,
+popover > arrow {
+    background-color: transparent;
+    border: none;
+    border-radius: 10px;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
 popover > contents {
     background-color: transparent;
     border: none;
-    border-radius: 0;
+    border-radius: 8px;
     box-shadow: none;
     padding: 0;
     margin: 0;
@@ -233,6 +244,25 @@ dropdown popover > contents {
     padding: 6px;
 }
 
+dropdown popover listview {
+    background-color: transparent;
+}
+
+dropdown popover listview > row {
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin: 1px 0;
+    min-height: 22px;
+    color: @fg_primary;
+}
+
+dropdown popover listview > row:hover,
+dropdown popover listview > row:focus,
+dropdown popover listview > row:selected {
+    background-color: @bg_selected;
+    color: @fg_selected;
+}
+
 .popup {
     background-color: @bg_surface;
     color: @fg_primary;
@@ -242,10 +272,13 @@ dropdown popover > contents {
 }
 
 /* Prevent bar icon/button rules from leaking into GTK4 popover descendants */
+#bar popover label,
 #bar popover .popup label {
     font-family: "JetBrainsMono Nerd Font", monospace;
     font-size: 12px;
     color: @fg_primary;
+    margin: 0;
+    padding: 0;
 }
 
 #bar popover .popup button {
@@ -320,14 +353,24 @@ scale slider {
     margin: -3px;
 }
 
+#bar popover switch image,
+.popup switch image {
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
 .popup switch {
     font-size: 0;
     color: transparent;
     background-color: @bg_hover;
     border: 1px solid @border_subtle;
-    border-radius: 8px;
-    min-width: 32px;
-    min-height: 16px;
+    border-radius: 99px;
+    min-width: 34px;
+    min-height: 18px;
+    padding: 2px;
 }
 
 .popup switch:checked {
@@ -337,9 +380,10 @@ scale slider {
 
 .popup switch slider {
     background-color: @fg_primary;
-    border-radius: 8px;
+    border-radius: 99px;
     min-width: 12px;
     min-height: 12px;
+    margin: 0;
 }
 
 /* Shared popup controls */
@@ -390,6 +434,8 @@ scale slider {
 }
 
 #bar popover .popup .stats {
+    font-family: "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", monospace;
+    font-size: 11px;
     min-width: 210px;
     padding: 4px 2px;
 }
@@ -405,6 +451,9 @@ scale slider {
 .popup-volume .device-box {
     min-width: 150px;
     padding: 2px;
+    padding-right: 0;
+    margin-right: 0;
+    border-right: none;
 }
 
 .popup-volume .apps-box {
@@ -491,7 +540,7 @@ scale slider {
     font-size: 11px;
     font-weight: bold;
     color: @fg_muted;
-    margin-bottom: 4px;
+    margin: 0 6px 4px 6px;
 }
 
 .popup-volume .device-box scale value {
@@ -609,6 +658,11 @@ scale slider {
     font-size: 13px;
     font-weight: bold;
     color: @accent_primary;
+    margin-right: 12px;
+}
+
+.popup-bluetooth .header switch {
+    margin-left: 8px;
 }
 
 .popup-bluetooth .device-box {
@@ -619,13 +673,31 @@ scale slider {
     background-color: @bg_base;
     border: 1px solid @border_subtle;
     border-radius: 6px;
-    padding: 6px 8px;
-    margin: 3px 0;
+    padding: 7px 10px;
+    margin: 4px 0;
 }
 
+.popup-bluetooth .device image {
+    margin-right: 8px;
+}
+
+.popup-bluetooth .device .header-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: @fg_primary;
+    margin-right: 10px;
+}
+
+.popup-bluetooth .device .footer-label,
 .popup-bluetooth .device .status {
     color: @fg_muted;
     font-size: 11px;
+    margin-top: 2px;
+    margin-right: 10px;
+}
+
+.popup-bluetooth .device switch {
+    margin-left: 8px;
 }
 
 #bar popover .popup .popup-header {

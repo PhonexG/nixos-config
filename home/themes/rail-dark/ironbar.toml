@@ -5,7 +5,7 @@ layer = "top"
 exclusive_zone = true
 height = 26
 popup_gap = 4
-popup_autohide = false
+popup_autohide = true
 icon_theme = "Papirus-Dark"
 
 [ironvar_defaults]
@@ -102,7 +102,7 @@ on_click = "!/home/oni/.config/ironbar/controls.sh tray-toggle"
 type = "tray"
 name = "tray"
 direction = "vertical"
-icon_size = 16
+icon_size = 14
 prefer_theme_icons = true
 show_if = "#tray_open"
 transition_type = "none"
@@ -210,7 +210,7 @@ on_click = "!/home/oni/.config/ironbar/controls.sh wifi-advanced"
 type = "bluetooth"
 name = "bluetooth"
 class = "bar-icon item-bluetooth"
-icon_size = 16
+icon_size = 14
 on_click_right = "/home/oni/.config/ironbar/controls.sh bt-toggle-power"
 
 [end.format]
@@ -230,6 +230,10 @@ header = "{device_alias}"
 header_battery = "{device_alias} · {device_battery_percent}%"
 footer = "{device_status}"
 footer_battery = "{device_status} · {device_battery_percent}%"
+
+[end.truncate_popup]
+mode = "end"
+max_length = 22
 
 [[end]]
 type = "custom"

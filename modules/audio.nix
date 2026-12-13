@@ -174,8 +174,25 @@ in
     wireplumber.extraConfig."50-audio-switching" = {
       "wireplumber.settings" = {
         "node.restore-default-targets" = false;
-        "bluetooth.autoswitch-to-headset-profile" = true;
+        "node.stream.restore-target" = false;
         "linking.follow-default-target" = true;
+        "bluetooth.autoswitch-to-headset-profile" = false;
+        "bluetooth.use-persistent-storage" = false;
+        "device.routes.default-sink-volume" = 0.343;
+      };
+
+      "wireplumber.components" = [
+        {
+          name = "custom/auto-switch.lua";
+          type = "script/lua";
+          provides = "custom.auto-switch";
+        }
+      ];
+
+      "wireplumber.profiles" = {
+        main = {
+          "custom.auto-switch" = "required";
+        };
       };
 
       "monitor.alsa.rules" = [
@@ -279,7 +296,147 @@ in
     };
 
     # Шумоподавлення RNNoise у реальному часі (вмикається/вимикається у settings.nix)
-    extraConfig.pipewire = lib.mkIf ns.enable {
+    wireplumber.extraScripts = {
+      "default-nodes/find-best-default-node.lua" = ''
+        local cutils = require ("common-utils")
+        local nutils = require ("node-utils")
+
+        local function get_effective_priority (node_props)
+          local priority = nutils.get_session_priority (node_props)
+          if node_props ["node.name"] == "alsa_output.pci-0000_e5_00.6.analog-stereo" then
+            local device_id = node_props ["device.id"]
+            if device_id then
+              local devices_om = cutils.get_object_manager ("device")
+              local device = devices_om:lookup {
+                Constraint { "bound-id", "=", device_id, type = "gobject" },
+              }
+              if device then
+                for p in device:iterate_params ("Route") do
+                  local route = cutils.parseParam (p, "Route")
+                  if route and route.name == "analog-output-headphones" then
+                    return 1250
+                  end
+                end
+              end
+            end
+          end
+          return priority
+        end
+
+        SimpleEventHook {
+          name = "default-nodes/find-best-default-node",
+          after = {
+            "default-nodes/find-selected-default-node",
+            "default-nodes/find-stored-default-node",
+          },
+          interests = {
+            EventInterest {
+              Constraint { "event.type", "=", "select-default-node" },
+            },
+          },
+          execute = function (event)
+            local props = event:get_properties ()
+            local def_node_type = props ["default-node.type"]
+            local available_nodes = event:get_data ("available-nodes")
+            local selected_prio = event:get_data ("selected-node-priority") or 0
+            local selected_route_prio = event:get_data ("selected-route-priority") or 0
+            local selected_node = event:get_data ("selected-node")
+
+            if selected_route_prio > 15000 then
+              return
+            end
+
+            available_nodes = available_nodes and available_nodes:parse ()
+            if not available_nodes then
+              return
+            end
+
+            for _, node_props in ipairs (available_nodes) do
+              local priority = get_effective_priority (node_props)
+              local route_priority = nutils.get_route_priority (node_props)
+              local media_class = node_props ["media.class"]
+
+              if media_class == "Audio/Sink" and def_node_type == "audio.source" then
+                goto skip_node
+              end
+
+              if selected_node == nil or
+                  priority > selected_prio or
+                  (priority == selected_prio and route_priority > selected_route_prio) then
+                selected_prio = priority
+                selected_route_prio = route_priority
+                selected_node = node_props ["node.name"]
+              end
+
+              ::skip_node::
+            end
+
+            event:set_data ("selected-node-priority", selected_prio)
+            event:set_data ("selected-route-priority", selected_route_prio)
+            event:set_data ("selected-node", selected_node)
+          end
+        }:register ()
+      '';
+
+      "custom/auto-switch.lua" = ''
+        local function clear_default_pin (source, key)
+          local om = source:call ("get-object-manager", "metadata")
+          local metadata = om and om:lookup { Constraint { "metadata.name", "=", "default" } }
+          if metadata then
+            metadata:set (0, key, nil, nil)
+          end
+        end
+
+        SimpleEventHook {
+          name = "custom/auto-switch-on-node",
+          interests = {
+            EventInterest {
+              Constraint { "event.type", "c", "session-item-added", "session-item-removed" },
+              Constraint { "event.session-item.interface", "=", "linkable" },
+              Constraint { "media.class", "#", "Audio/*" },
+            },
+          },
+          execute = function (event)
+            local source = event:get_source ()
+            local props = event:get_properties ()
+            local media_class = props ["media.class"] or ""
+            if media_class == "Audio/Sink" or media_class == "Audio/Duplex" then
+              clear_default_pin (source, "default.configured.audio.sink")
+            end
+            if media_class == "Audio/Source" or media_class == "Audio/Source/Virtual" or media_class == "Audio/Duplex" then
+              clear_default_pin (source, "default.configured.audio.source")
+            end
+            source:call ("schedule-rescan", "default-nodes")
+          end
+        }:register ()
+
+        SimpleEventHook {
+          name = "custom/auto-switch-on-route",
+          interests = {
+            EventInterest {
+              Constraint { "event.type", "=", "device-params-changed" },
+              Constraint { "event.subject.param-id", "c", "Route", "EnumRoute" },
+            },
+          },
+          execute = function (event)
+            local source = event:get_source ()
+            clear_default_pin (source, "default.configured.audio.sink")
+            clear_default_pin (source, "default.configured.audio.source")
+            source:call ("schedule-rescan", "default-nodes")
+          end
+        }:register ()
+      '';
+    };
+
+    extraConfig.pipewire = lib.mkMerge [
+      {
+        "10-sound-quality" = {
+          "stream.properties" = {
+            "resample.quality" = 10;
+          };
+        };
+      }
+      (lib.mkIf ns.enable {
       "99-input-denoising" = {
         "context.modules" = [
           {
@@ -332,6 +489,19 @@ in
           }
         ];
       };
+      })
+    ];
+
+    extraConfig.pipewire-pulse."10-sound-quality" = {
+      "stream.properties" = {
+        "resample.quality" = 10;
+      };
+    };
+
+    extraConfig.client."10-sound-quality" = {
+      "stream.properties" = {
+        "resample.quality" = 10;
+      };
     };
   };
 
@@ -357,4 +527,57 @@ in
   };
 
   services.blueman.enable = bt.enable;
+
+  systemd.services.bluetooth-power-state = lib.mkIf bt.enable {
+    description = "Save and restore Bluetooth adapter power state across reboots";
+    after = [
+      "bluetooth.service"
+      "tlp.service"
+    ];
+    requires = [ "bluetooth.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = [
+      pkgs.bluez
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.util-linux
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      StateDirectory = "bluetooth-power";
+    };
+    script = ''
+      state_file="/var/lib/bluetooth-power/state"
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if bluetoothctl show 2>/dev/null | grep -Fq "Controller "; then
+          break
+        fi
+        sleep 0.3
+      done
+
+      if [ -f "$state_file" ]; then
+        desired="$(cat "$state_file" 2>/dev/null || echo off)"
+      elif [ "${if bt.powerOnBoot then "1" else "0"}" = "1" ]; then
+        desired="on"
+      else
+        desired="off"
+      fi
+
+      if [ "$desired" = "on" ]; then
+        rfkill unblock bluetooth >/dev/null 2>&1 || true
+        bluetoothctl power on >/dev/null 2>&1 || true
+      else
+        bluetoothctl power off >/dev/null 2>&1 || true
+      fi
+    '';
+    preStop = ''
+      state_file="/var/lib/bluetooth-power/state"
+      if bluetoothctl show 2>/dev/null | grep -Fq "Powered: yes"; then
+        printf 'on\n' > "$state_file"
+      else
+        printf 'off\n' > "$state_file"
+      fi
+    '';
+  };
 }

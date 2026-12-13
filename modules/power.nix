@@ -8,6 +8,15 @@
 let
   bat = settings.power.battery;
   toggleEco = pkgs.callPackage ../scripts/toggle-eco.nix { inherit settings; };
+  usbHidWake = pkgs.writeShellScript "usb-hid-wake" ''
+    dev_dir="$1/.."
+    if [ -w "$dev_dir/power/wakeup" ]; then
+      echo enabled > "$dev_dir/power/wakeup"
+    fi
+    if [ -w "$dev_dir/power/control" ]; then
+      echo on > "$dev_dir/power/control"
+    fi
+  '';
 
   wwanDevice = lib.concatStringsSep " " (
     lib.optional (!settings.features.wwan.enable) "wwan"
@@ -47,8 +56,8 @@ in
       WOL_DISABLE = "Y";
 
       # Аудіо
-      SOUND_POWER_SAVE_ON_AC = 1;
-      SOUND_POWER_SAVE_ON_BAT = 1;
+      SOUND_POWER_SAVE_ON_AC = 0;
+      SOUND_POWER_SAVE_ON_BAT = 10;
       SOUND_POWER_SAVE_CONTROLLER = "Y";
 
       # PCIe / USB / NVMe / SATA
@@ -84,12 +93,14 @@ in
       MEM_SLEEP_ON_AC = "s2idle";
       MEM_SLEEP_ON_BAT = "s2idle";
       NMI_WATCHDOG = 0;
+      RESTORE_DEVICE_STATE_ON_STARTUP = 1;
     }
     // lib.optionalAttrs (wwanDevice != "") {
       DEVICES_TO_DISABLE_ON_BAT_NOT_IN_USE = wwanDevice;
-      DEVICES_TO_DISABLE_ON_STARTUP = wwanDevice;
     };
   };
+
+  systemd.services.tlp.serviceConfig.StateDirectory = "tlp";
 
   # Запобігти хибним пробудженням s2idle та примусово дозволити runtime PM
   # для Realtek Ethernet і MediaTek 5G WWAN модему.
@@ -106,6 +117,9 @@ in
     ACTION=="add|bind", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="223c", TEST=="power/control", ATTR{power/control}="on"
     # Після 85-tlp.rules: утримувати активний Eco Mode консистентним при підключенні/відключенні AC
     ACTION=="change", SUBSYSTEM=="power_supply", KERNEL!="hidpp_battery*", TEST=="/run/eco-mode/active", RUN+="${toggleEco}/bin/toggle-eco --reapply"
+    # Дозволити пробудження зі сну (s2idle) кліком USB-мишки або клавіатури (включно через USB-хаб монітора)
+    ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
+    ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", RUN+="${usbHidWake} /sys%p"
   '';
 
   # Повторно застосувати апаратний Eco Mode після виходу зі сну (якщо Eco був увімкнений)
@@ -135,6 +149,7 @@ in
     HandleLidSwitch = "suspend";
     HandleLidSwitchExternalPower = "suspend";
     HandleLidSwitchDocked = "ignore";
+    HoldoffTimeoutSec = "30s";
     HandlePowerKey = "suspend";
     HandleSuspendKey = "suspend";
     LidSwitchIgnoreInhibited = "no";

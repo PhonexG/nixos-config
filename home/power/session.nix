@@ -93,7 +93,18 @@ let
 
       case "''${1:-}" in
         idle-display-off)
-          if is_screen_awake || is_caffeine_active; then
+          if is_screen_awake || is_caffeine_active || has_external_output; then
+            exit 0
+          fi
+          if is_autolock_on; then
+            cmd_lock --sleep
+            niri_action power-off-monitors
+          else
+            niri_action power-off-monitors
+          fi
+          ;;
+        idle-docked-display-off)
+          if ! has_external_output || is_screen_awake || is_caffeine_active; then
             exit 0
           fi
           if is_autolock_on; then
@@ -112,7 +123,13 @@ let
           niri_action power-on-monitors
           ;;
         idle-suspend)
-          if is_screen_awake || is_caffeine_active; then
+          if is_screen_awake || is_caffeine_active || has_external_output; then
+            exit 0
+          fi
+          systemctl suspend
+          ;;
+        idle-docked-suspend)
+          if ! has_external_output || is_screen_awake || is_caffeine_active; then
             exit 0
           fi
           systemctl suspend
@@ -124,6 +141,14 @@ let
           ;;
         after-resume)
           niri_action power-on-monitors
+          if command -v display-layout >/dev/null 2>&1; then
+            display-layout apply >/dev/null 2>&1 || true
+            (
+              sleep 1.2
+              display-layout apply >/dev/null 2>&1 || true
+              niri_action power-on-monitors
+            ) </dev/null >/dev/null 2>&1 &
+          fi
           # Instant F6/F9 mute LED recovery after resume without killing child `pactl subscribe`
           systemctl --user kill --kill-whom=main -s USR1 audio-led-sync.service >/dev/null 2>&1 || true
           sync_eco_bar

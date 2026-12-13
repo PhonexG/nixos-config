@@ -68,7 +68,7 @@
     sans = "Noto Sans";
     serif = "Noto Serif";
     emoji = "Noto Color Emoji";
-    terminal = "FantasqueSansM Nerd Font";
+    terminal = "FantasqueSansM Nerd Font Mono";
     gtk = "Noto Sans 10";
 
     sizes = {
@@ -76,7 +76,7 @@
       launcher = 11.5; # Fuzzel (pt)
       bar = 12; # Ironbar (px)
       notifications = 12; # SwayNC (px)
-      osd = 11; # SwayOSD (px)
+      osd = 10; # SwayOSD (px)
     };
 
     packages =
@@ -94,7 +94,7 @@
   # 6. Термінал (Kitty)
   # ----------------------------------------------------------------------------
   terminal = {
-    padding = 4;
+    padding = 1;
     scrollbackLines = 10000;
     cursorShape = "beam";
     cursorBlinkInterval = 0.5;
@@ -120,7 +120,8 @@
 
     mouse = {
       accelProfile = "flat";
-      accelSpeed = 0.2;
+      accelSpeed = 0.0;
+      scrollFactor = 1.25;
     };
   };
 
@@ -154,6 +155,8 @@
       displayOffSeconds = 600; # 10 хв до вимкнення екрана
       suspendSeconds = 1200; # 20 хв до сну
       caffeineDisplayOffSeconds = 2700; # 45 хв у режимі Caffeine
+      dockedDisplayOffSeconds = 2700; # 45 хв до вимкнення екрана з підключеним монітором
+      dockedSuspendSeconds = 5400; # 90 хв до сну з підключеним монітором
     };
 
     # Базовий профіль TLP (працює завжди, навіть без Eco Mode)
