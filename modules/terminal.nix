@@ -23,8 +23,6 @@ let
       ${pkgs.nix-your-shell}/bin/nix-your-shell fish
       printf '\n'
       ${pkgs.atuin}/bin/atuin init fish
-      printf '\n'
-      ${pkgs.carapace}/bin/carapace _carapace fish
     } > "$out"
   '';
 in

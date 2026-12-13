@@ -95,4 +95,5 @@ in
   };
 
   documentation.nixos.enable = false;
+  documentation.man.cache.enable = false;
 }

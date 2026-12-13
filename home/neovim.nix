@@ -46,14 +46,8 @@ in
     withRuby = false;
 
     extraPackages = with pkgs; [
-      # Search & Telescope
-      ripgrep
-      fd
-
       # Language servers & formatters
       pyright
-      ruff
-      clang-tools
       nil
       nixfmt
       lua-language-server

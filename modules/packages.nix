@@ -17,10 +17,5 @@ in
     lib.optional p.includeZenBrowser zenBrowser
     ++ (p.apps pkgs)
     ++ (p.cli pkgs)
-    ++ (p.extra pkgs)
-    ++ (with pkgs; [
-      hunspell
-      hunspellDicts.uk_UA
-      hunspellDicts.en_US
-    ]);
+    ++ (p.extra pkgs);
 }

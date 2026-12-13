@@ -82,11 +82,9 @@
     packages =
       pkgs: with pkgs; [
         nerd-fonts.jetbrains-mono
-        nerd-fonts.iosevka
         nerd-fonts.fantasque-sans-mono
         nerd-fonts.symbols-only
         noto-fonts
-        noto-fonts-color-emoji
         corefonts
         vista-fonts
       ];
@@ -239,15 +237,12 @@
         vesktop
         obsidian
         mpv
-        ffmpeg
       ];
 
     # Утиліти командного рядка
     cli =
       pkgs: with pkgs; [
-        starship
         micro
-        nix-index
         nix-output-monitor
         btop
         fastfetch
@@ -256,12 +251,8 @@
         fd
         ripgrep
         jq
-        fzf
         atuin
-        carapace
         nix-your-shell
-        curl
-        wget
         libsecret
       ];
 
@@ -271,12 +262,7 @@
         python3
         gcc
         gnumake
-        cmake
-        ninja
         pkg-config
-        gdb
-        clang-tools
-        pyright
         ruff
         docker-compose
         lazydocker

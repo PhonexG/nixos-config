@@ -160,9 +160,8 @@ in
   # ----------------------------------------------------------------------------
   # Утиліти живлення та запуск toggle-eco без пароля
   # ----------------------------------------------------------------------------
-  environment.systemPackages = with pkgs; [
+  environment.systemPackages = [
     toggleEco
-    powertop
   ];
 
   security.sudo.extraRules = [

@@ -7,9 +7,18 @@ let
     flavor = app.sddm.flavor;
     accent = app.sddm.accent;
   };
+  bibataCursors = pkgs.runCommand "bibata-cursors-minimal" { } ''
+    mkdir -p "$out/share/icons"
+    cp -r "${pkgs.bibata-cursors}/share/icons/Bibata-Modern-Ice" "$out/share/icons/"
+    cp -r "${pkgs.bibata-cursors}/share/icons/Bibata-Modern-Classic" "$out/share/icons/"
+  '';
 in
 {
-  programs.niri.enable = true;
+  programs.niri = {
+    enable = true;
+    useNautilus = false;
+  };
+  services.speechd.enable = false;
 
   # Дисплей-менеджер для Wayland-сесії Niri
   services.displayManager = {
@@ -92,7 +101,6 @@ in
       wl-clipboard
       cliphist
       xdg-user-dirs
-      xdg-utils
       mpvpaper
       grim
       slurp
@@ -107,12 +115,14 @@ in
       hyprlock
       swayidle
       polkit_gnome
-      bibata-cursors
       papirus-icon-theme
       adwaita-icon-theme
       gnome-themes-extra
     ])
-    ++ [ catppuccinSddm ];
+    ++ [
+      catppuccinSddm
+      bibataCursors
+    ];
 
   security.pam.services = {
     hyprlock = { };

@@ -54,22 +54,13 @@
     unrar
     unzip
     zip
-    gnutar
-    gzip
-    bzip2
-    xz
-    zstd
-    cpio
 
     # Storage devices and filesystems
     xfce4-exo
-    udisks2
-    gvfs
     ntfs3g
     exfatprogs
     dosfstools
     usbutils
     pciutils
-    util-linux
   ];
 }
