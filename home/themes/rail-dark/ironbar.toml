@@ -5,7 +5,7 @@ layer = "top"
 exclusive_zone = true
 height = 26
 popup_gap = 4
-popup_autohide = true
+popup_autohide = false
 icon_theme = "Papirus-Dark"
 
 [ironvar_defaults]
@@ -50,6 +50,7 @@ tooltip = "Application launcher"
 type = "button"
 name = "launcher-btn"
 label = ""
+justify = "center"
 orientation = "horizontal"
 on_click = "!/home/oni/.config/ironbar/controls.sh launcher"
 
@@ -62,13 +63,10 @@ tooltip = "{{300000:LC_TIME=en_US.UTF-8 date +'%A, %d %B %Y'}}"
 [[center.bar]]
 type = "button"
 name = "clock-btn"
-orientation = "horizontal"
-on_click = "popup:toggle"
-
-[[center.bar.widgets]]
-type = "label"
 justify = "center"
+orientation = "horizontal"
 label = "{{30000:LC_TIME=en_US.UTF-8 date +'<span foreground=\"#cfd6e2\" weight=\"bold\">%H%n%M</span>%n<span foreground=\"#3b4252\" size=\"x-small\">──</span>%n<span foreground=\"#8b95a7\" size=\"smaller\">%d%n%m</span>'}}"
+on_click = "popup:toggle"
 
 [[center.popup]]
 type = "box"
@@ -95,6 +93,7 @@ orientation = "vertical"
 type = "button"
 name = "tray-toggle-btn"
 label = "#tray_arrow"
+justify = "center"
 orientation = "horizontal"
 tooltip = "Tray — click to open / close"
 on_click = "!/home/oni/.config/ironbar/controls.sh tray-toggle"
@@ -104,6 +103,7 @@ type = "tray"
 name = "tray"
 direction = "vertical"
 icon_size = 16
+prefer_theme_icons = true
 show_if = "#tray_open"
 transition_type = "none"
 
@@ -118,6 +118,7 @@ on_click_right = "/home/oni/.config/ironbar/controls.sh wifi-toggle-power"
 type = "button"
 name = "wifi-btn"
 label = "{{watch:/home/oni/.config/ironbar/controls.sh wifi-watch}}"
+justify = "center"
 orientation = "horizontal"
 on_click = "popup:toggle"
 
@@ -241,6 +242,7 @@ on_click_right = "/home/oni/.config/ironbar/controls.sh dnd"
 type = "button"
 name = "notifications-btn"
 label = "{{watch:python3 /home/oni/.config/ironbar/notifications.py}}"
+justify = "center"
 orientation = "horizontal"
 on_click = "!/home/oni/.config/ironbar/controls.sh notifications"
 
@@ -248,6 +250,7 @@ on_click = "!/home/oni/.config/ironbar/controls.sh notifications"
 type = "volume"
 name = "speaker"
 class = "bar-icon item-speaker"
+justify = "center"
 orientation = "horizontal"
 format = "{icon}"
 mute_format = "{icon}"
@@ -256,7 +259,8 @@ popup_orientation = "vertical"
 sink_slider_orientation = "horizontal"
 source_slider_orientation = "horizontal"
 max_volume = 100
-tooltip = "Volume: {percentage}%\nLeft click: mixer · Right click: mute · Wheel: ±5%"
+tooltip = "Volume: {percentage}%\nLeft click: mixer · Middle click: audio settings · Right click: mute · Wheel: ±5%"
+on_click_middle = "pavucontrol"
 on_click_right = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
 on_scroll_up = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
 on_scroll_down = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
@@ -295,7 +299,8 @@ tooltip = "CPU usage"
 [[end.bar]]
 type = "button"
 name = "cpu-btn"
-label = "󰍛"
+label = "󰻠"
+justify = "center"
 orientation = "horizontal"
 on_click = "popup:toggle"
 
@@ -384,6 +389,7 @@ tooltip = "#battery_summary"
 type = "button"
 name = "battery-btn"
 label = "{{watch:/home/oni/.config/ironbar/battery-status.sh --icon}}"
+justify = "center"
 orientation = "horizontal"
 on_click = "popup:toggle"
 

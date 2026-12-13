@@ -77,7 +77,7 @@ print_status() {
   if [[ "$status" == "Full" ]]; then
     icon="󰂅"
   elif [[ "$status" == "Not charging" ]]; then
-    icon=""
+    icon="󰚥"
   elif [[ "$status" == "Charging" ]]; then
     icon="${charge_icons[$level]}"
   else

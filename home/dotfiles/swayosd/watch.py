@@ -94,7 +94,7 @@ def audio_feedback(state):
     percent = round(volume * 100)
     level = "muted" if muted or percent == 0 else (
         "low" if percent <= 33 else "medium" if percent <= 66 else "high")
-    return (f"sink-volume-{level}-symbolic", 0.0 if muted else volume,
+    return (f"audio-volume-{level}-symbolic", 0.0 if muted else volume,
             "Muted" if muted else f"{percent}%")
 
 

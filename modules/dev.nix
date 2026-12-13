@@ -25,8 +25,12 @@ in
 
   users.users.${settings.user.name}.extraGroups = lib.optional dockerCfg.enable "docker";
 
-  # Підтримка сторонніх динамічних бінарників
+  # Підтримка сторонніх динамічних бінарників та AppImage
   services.envfs.enable = false;
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
   programs.nix-ld = {
     enable = true;
     libraries = with pkgs; [

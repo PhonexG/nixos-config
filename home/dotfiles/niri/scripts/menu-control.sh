@@ -53,11 +53,11 @@ run_launcher() {
 run_power() {
   local choice answer
   choice="$(printf '%s\n' \
-    '  Lock' \
+    '󰌾  Lock' \
     '󰍃  Logout' \
     '󰤄  Suspend' \
     '󰜉  Reboot' \
-    '  Shutdown' \
+    '󰐥  Shutdown' \
     | fuzzel --dmenu --prompt 'Power  ' --width 28 --lines 5 || true)"
 
   confirm() {
@@ -67,11 +67,11 @@ run_power() {
   }
 
   case "$choice" in
-    '  Lock') session-power lock ;;
+    '󰌾  Lock') session-power lock ;;
     '󰍃  Logout') confirm 'Logout' && niri msg action quit ;;
     '󰤄  Suspend') confirm 'Suspend' && systemctl suspend ;;
     '󰜉  Reboot') confirm 'Reboot' && systemctl reboot ;;
-    '  Shutdown') confirm 'Shutdown' && systemctl poweroff ;;
+    '󰐥  Shutdown') confirm 'Shutdown' && systemctl poweroff ;;
   esac
 }
 

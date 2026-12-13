@@ -27,7 +27,10 @@
   # ----------------------------------------------------------------------------
   networking = {
     hostName = settings.system.hostName;
-    networkmanager.enable = true;
+    networkmanager = {
+      enable = true;
+      wifi.powersave = false;
+    };
     modemmanager.enable = lib.mkForce settings.features.wwan.enable;
   };
 

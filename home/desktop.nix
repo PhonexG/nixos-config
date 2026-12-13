@@ -487,7 +487,7 @@ let
     }
 
     window-rule {
-        match app-id=r#"^(nmtui-float|nm-connection-editor|\.blueman-manager-wrapped|blueman-manager)$"#
+        match app-id=r#"^(nmtui-float|nm-connection-editor|\.blueman-manager-wrapped|blueman-manager|org\.pulseaudio\.pavucontrol|pavucontrol)$"#
         open-floating true
     }
 

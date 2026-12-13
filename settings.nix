@@ -236,6 +236,7 @@
     apps =
       pkgs: with pkgs; [
         telegram-desktop
+        vesktop
         obsidian
         mpv
         ffmpeg

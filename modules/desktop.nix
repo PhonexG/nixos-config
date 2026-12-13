@@ -20,7 +20,10 @@ in
       wayland.enable = true;
       theme = app.sddm.theme;
       settings = {
-        General.InputMethod = "";
+        General = {
+          InputMethod = "";
+          GreeterEnvironment = "XCURSOR_THEME=${app.cursor.sddmName},XCURSOR_SIZE=${toString app.cursor.size},XCURSOR_PATH=/run/current-system/sw/share/icons";
+        };
         Users = {
           RememberLastUser = true;
           RememberLastSession = true;
@@ -33,6 +36,12 @@ in
         };
       };
     };
+  };
+
+  qt = {
+    enable = true;
+    platformTheme = "gnome";
+    style = "adwaita-dark";
   };
 
   programs.dconf.enable = true;
@@ -67,6 +76,7 @@ in
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
+    QT_QPA_PLATFORM = "wayland;xcb";
     XCURSOR_THEME = app.cursor.name;
     XCURSOR_SIZE = toString app.cursor.size;
     _JAVA_AWT_WM_NONREPARENTING = "1";

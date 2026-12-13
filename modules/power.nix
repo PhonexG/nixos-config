@@ -134,6 +134,11 @@ in
   # ----------------------------------------------------------------------------
   # Поведінка кришки, кнопок та сну
   # ----------------------------------------------------------------------------
+  # Обхід бага systemd 260: після тривалого s2idle-сну WatchdogSec=3min може вбити
+  # systemd-logind по SIGABRT при пробудженні, через що SDDM піднімає новий екран
+  # входу на VT1 поверх активної сесії Niri/hyprlock на VT2.
+  systemd.services.systemd-logind.serviceConfig.WatchdogSec = 0;
+
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend";
     HandleLidSwitchExternalPower = "suspend";

@@ -176,8 +176,47 @@ in
     pulse.enable = true;
     wireplumber.enable = true;
 
-    wireplumber.extraConfig."51-internal-mic-rename" = {
+    wireplumber.extraConfig."50-audio-switching" = {
+      "wireplumber.settings" = {
+        "node.restore-default-targets" = false;
+        "bluetooth.autoswitch-to-headset-profile" = true;
+        "linking.follow-default-target" = true;
+      };
+
       "monitor.alsa.rules" = [
+        {
+          matches = [
+            { "node.name" = "alsa_output.pci-0000_e5_00.6.analog-stereo"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 1000;
+              "priority.driver" = 1000;
+            };
+          };
+        }
+        {
+          matches = [
+            { "node.name" = "~alsa_output\\.pci-0000_e5_00\\.1\\..*"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 1100;
+              "priority.driver" = 1100;
+            };
+          };
+        }
+        {
+          matches = [
+            { "node.name" = "~alsa_output\\.usb-.*"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 1200;
+              "priority.driver" = 1200;
+            };
+          };
+        }
         {
           matches = [
             { "node.name" = "alsa_input.pci-0000_e5_00.6.analog-stereo"; }
@@ -185,6 +224,59 @@ in
           actions = {
             update-props = {
               "node.description" = "Built-in Mic (Raw)";
+              "priority.session" = 1800;
+              "priority.driver" = 1800;
+            };
+          };
+        }
+        {
+          matches = [
+            { "node.name" = "~alsa_input\\.usb-.*"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 2100;
+              "priority.driver" = 2100;
+            };
+          };
+        }
+      ];
+
+      "monitor.bluez.properties" = {
+        "bluez5.enable-sbc-xq" = true;
+        "bluez5.enable-msbc" = true;
+        "bluez5.enable-hw-volume" = true;
+        "bluez5.hfphsp-backend" = "native";
+        "bluez5.roles" = [
+          "a2dp_sink"
+          "a2dp_source"
+          "hfp_hf"
+          "hfp_ag"
+          "hsp_hs"
+          "hsp_ag"
+        ];
+      };
+
+      "monitor.bluez.rules" = [
+        {
+          matches = [
+            { "node.name" = "~bluez_output\\..*"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 1300;
+              "priority.driver" = 1300;
+            };
+          };
+        }
+        {
+          matches = [
+            { "node.name" = "~bluez_input\\..*"; }
+          ];
+          actions = {
+            update-props = {
+              "priority.session" = 2200;
+              "priority.driver" = 2200;
             };
           };
         }
@@ -238,8 +330,8 @@ in
                 "monitor.channel-volumes" = true;
                 "node.pause-on-idle" = false;
                 "state.restore-props" = true;
-                "priority.session" = 2050;
-                "priority.driver" = 2050;
+                "priority.session" = 1900;
+                "priority.driver" = 1900;
               };
             };
           }

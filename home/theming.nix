@@ -53,7 +53,10 @@ in
       }
 
       #bar .bar-icon label,
+      #bar .volume label,
+      #bar .bluetooth label,
       #tray-toggle-btn label {
+          font-family: "Symbols Nerd Font Mono", "${f.mono}", monospace;
           font-size: ${toString barIcon}px;
       }
 
