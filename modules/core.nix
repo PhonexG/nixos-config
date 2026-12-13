@@ -5,6 +5,15 @@
   # Nix та автоматичне прибирання сховища
   # ----------------------------------------------------------------------------
   nix = {
+    channel.enable = false;
+
+    registry.nixpkgs.to = {
+      type = "github";
+      owner = "NixOS";
+      repo = "nixpkgs";
+      ref = "nixos-26.05";
+    };
+
     settings = {
       experimental-features = [
         "nix-command"
@@ -21,6 +30,10 @@
   };
 
   nixpkgs.config.allowUnfree = true;
+  nixpkgs.flake = {
+    setFlakeRegistry = false;
+    setNixPath = false;
+  };
 
   # ----------------------------------------------------------------------------
   # Мережа та модем
