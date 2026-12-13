@@ -99,7 +99,7 @@
     cursorShape = "beam";
     cursorBlinkInterval = 0.5;
     # Зупиняє блимання курсора після 10с бездіяльності (0 зайвих пробуджень GPU)
-    cursorStopBlinkingAfter = 10.0;
+    cursorStopBlinkingAfter = 10;
     backgroundOpacity = 0.91;
     backgroundBlur = 32;
   };
@@ -141,7 +141,6 @@
 
     zram = {
       enable = true;
-      algorithm = "zstd";
       memoryPercent = 25;
       swappiness = 60; # Оптимально для zram із vm.page-cluster = 0
     };

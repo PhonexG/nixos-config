@@ -5,22 +5,6 @@ let
   f = settings.fonts;
   t = settings.terminal;
   app = settings.appearance;
-
-  # Форматує числа без зайвих нулів Nix toString (12.500000 -> 12.5, 10.000000 -> 10)
-  fmtNum =
-    n:
-    let
-      s = toString n;
-      parts = lib.splitString "." s;
-      trimZeros = frac: if lib.hasSuffix "0" frac then trimZeros (lib.removeSuffix "0" frac) else frac;
-    in
-    if lib.length parts == 2 then
-      let
-        frac = trimZeros (lib.elemAt parts 1);
-      in
-      if frac == "" then lib.elemAt parts 0 else "${lib.elemAt parts 0}.${frac}"
-    else
-      s;
 in
 {
   home.activation.ensureKittyRuntimeConfs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -58,7 +42,7 @@ in
       bold_font        auto
       italic_font      auto
       bold_italic_font auto
-      font_size        ${fmtNum f.sizes.terminal}
+      font_size        ${builtins.toJSON f.sizes.terminal}
       modify_font      underline_position +3px
       modify_font      underline_thickness 1px
       modify_font      cell_height +2px
@@ -75,13 +59,13 @@ in
 
       # --- Transparency & Blur ---
       dynamic_background_opacity yes
-      background_opacity ${fmtNum t.backgroundOpacity}
+      background_opacity ${builtins.toJSON t.backgroundOpacity}
       background_blur ${toString t.backgroundBlur}
 
       # --- Cursor (stops blinking when idle -> saves GPU wakeups) ---
       cursor_shape ${t.cursorShape}
-      cursor_blink_interval ${fmtNum t.cursorBlinkInterval}
-      cursor_stop_blinking_after ${fmtNum t.cursorStopBlinkingAfter}
+      cursor_blink_interval ${builtins.toJSON t.cursorBlinkInterval}
+      cursor_stop_blinking_after ${builtins.toJSON t.cursorStopBlinkingAfter}
 
       # --- Remote Control & IPC ---
       allow_remote_control yes
@@ -100,7 +84,7 @@ in
     "fuzzel/fuzzel.ini".text = ''
       [main]
       include=~/.config/themes/current/fuzzel.ini
-      font=${f.mono}:weight=medium:size=${fmtNum f.sizes.launcher}
+      font=${f.mono}:weight=medium:size=${builtins.toJSON f.sizes.launcher}
       terminal=${u.terminal} -e
       prompt="   "
       icon-theme=${app.iconTheme}

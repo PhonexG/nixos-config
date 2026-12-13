@@ -9,11 +9,7 @@ let
   bat = settings.power.battery;
   toggleEco = pkgs.callPackage ../scripts/toggle-eco.nix { inherit settings; };
 
-  startupDisableDevices = lib.concatStringsSep " " (
-    lib.optional (!settings.features.wwan.enable) "wwan"
-  );
-
-  batIdleDisableDevices = lib.concatStringsSep " " (
+  wwanDevice = lib.concatStringsSep " " (
     lib.optional (!settings.features.wwan.enable) "wwan"
   );
 in
@@ -27,8 +23,6 @@ in
   boot.extraModprobeConfig = lib.mkIf (!settings.features.wwan.enable) ''
     install mtk_t7xx /bin/false
   '';
-
-  services.power-profiles-daemon.enable = false;
 
   # ----------------------------------------------------------------------------
   # TLP — базове глибоке енергозбереження без втрати плавності
@@ -91,11 +85,9 @@ in
       MEM_SLEEP_ON_BAT = "s2idle";
       NMI_WATCHDOG = 0;
     }
-    // lib.optionalAttrs (batIdleDisableDevices != "") {
-      DEVICES_TO_DISABLE_ON_BAT_NOT_IN_USE = batIdleDisableDevices;
-    }
-    // lib.optionalAttrs (startupDisableDevices != "") {
-      DEVICES_TO_DISABLE_ON_STARTUP = startupDisableDevices;
+    // lib.optionalAttrs (wwanDevice != "") {
+      DEVICES_TO_DISABLE_ON_BAT_NOT_IN_USE = wwanDevice;
+      DEVICES_TO_DISABLE_ON_STARTUP = wwanDevice;
     };
   };
 

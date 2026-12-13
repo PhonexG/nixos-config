@@ -1,14 +1,10 @@
 { ... }:
 
 {
-  # AMD Ryzen / Radeon: оновлення мікрокоду, прошивок та стандартний стек Mesa.
-  hardware.cpu.amd.updateMicrocode = true;
+  # AMD Ryzen / Radeon: оновлення прошивок та стандартний стек Mesa.
   hardware.enableRedistributableFirmware = true;
 
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
+  hardware.graphics.enable32Bit = true;
 
   # Енергоефективні параметри ядра для AMD Rembrandt + NVMe:
   # - nowatchdog / nmi_watchdog=0: прибирає зайві таймерні переривання CPU

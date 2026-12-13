@@ -12,23 +12,7 @@ let
   app = settings.appearance;
   f = settings.fonts;
 
-  fmtNum =
-    n:
-    let
-      s = toString n;
-      parts = lib.splitString "." s;
-      trimZeros = frac: if lib.hasSuffix "0" frac then trimZeros (lib.removeSuffix "0" frac) else frac;
-    in
-    if lib.length parts == 2 then
-      let
-        frac = trimZeros (lib.elemAt parts 1);
-      in
-      if frac == "" then lib.elemAt parts 0 else "${lib.elemAt parts 0}.${frac}"
-    else
-      s;
-
   ironbar = import ./ironbar-package.nix { inherit pkgs; };
-  swayosd = import ./swayosd-package.nix { inherit pkgs; };
   wallTransition = import ./wall-transition { inherit pkgs; };
 
   screenshotAnnotate = pkgs.writeShellApplication {
@@ -64,7 +48,7 @@ let
       pkgs.pulseaudio
       pkgs.systemd
       pkgs.wireplumber
-      swayosd
+      pkgs.swayosd
     ];
     text = ''
       exec python3 ${./dotfiles/swayosd/watch.py}
@@ -452,10 +436,7 @@ let
 
         mouse {
             accel-profile "${desk.mouse.accelProfile}"
-            accel-speed ${fmtNum desk.mouse.accelSpeed}
-        }
-
-        trackpoint {
+            accel-speed ${builtins.toJSON desk.mouse.accelSpeed}
         }
 
         focus-follows-mouse max-scroll-amount="0%"
@@ -485,9 +466,6 @@ let
         }
 
         default-column-width { proportion 0.5; }
-
-        struts {
-        }
     }
 
     // Service autostart (Ironbar, SwayNC, SwayOSD, cliphist run as systemd user services)
@@ -825,7 +803,6 @@ in
   # ----------------------------------------------------------------------------
   services.swayosd = {
     enable = true;
-    package = swayosd;
     topMargin = 0.85;
     stylePath = "${swayosdCss}";
   };

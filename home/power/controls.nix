@@ -355,19 +355,11 @@ let
     '';
   };
 
-  llmMode = pkgs.writeShellApplication {
-    name = "llm-mode";
-    runtimeInputs = [ caffeine ];
-    text = ''
-      exec caffeine "$@"
-    '';
-  };
 in
 {
   inherit
     lockToggle
     screenAwake
     caffeine
-    llmMode
     ;
 }

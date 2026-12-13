@@ -66,7 +66,6 @@ in
   # ----------------------------------------------------------------------------
   zramSwap = {
     enable = perf.zram.enable;
-    algorithm = perf.zram.algorithm;
     memoryPercent = perf.zram.memoryPercent;
   };
 

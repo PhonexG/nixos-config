@@ -41,14 +41,6 @@ in
     shellInit = ''
       set -g fish_greeting
 
-      set -gx EDITOR ${u.editor}
-      set -gx VISUAL ${u.editor}
-      set -gx TERMINAL ${u.terminal}
-
-      set -gx SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt
-      set -gx SSL_CERT_DIR /etc/ssl/certs
-      set -gx NIX_SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt
-
       fish_add_path $HOME/.local/bin
     '';
 

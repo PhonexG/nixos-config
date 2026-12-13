@@ -24,9 +24,7 @@
   boot.supportedFilesystems = [
     "ntfs"
     "exfat"
-    "vfat"
     "btrfs"
-    "ext4"
   ];
 
   boot.kernel.sysctl = {
@@ -42,8 +40,6 @@
       thunar-volman
     ];
   };
-
-  programs.xfconf.enable = true;
 
   environment.systemPackages = with pkgs; [
     # GUI archive manager

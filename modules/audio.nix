@@ -166,15 +166,10 @@ in
     };
   };
 
-  services.pulseaudio.enable = false;
   security.rtkit.enable = true;
 
   services.pipewire = {
-    enable = true;
-    alsa.enable = true;
     alsa.support32Bit = true;
-    pulse.enable = true;
-    wireplumber.enable = true;
 
     wireplumber.extraConfig."50-audio-switching" = {
       "wireplumber.settings" = {

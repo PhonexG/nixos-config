@@ -10,23 +10,19 @@ let
 in
 {
   # Контейнери (Docker вмикається/вимикається у /etc/nixos/settings.nix)
-  virtualisation = {
-    containers.enable = dockerCfg.enable;
-    docker = lib.mkIf dockerCfg.enable {
+  virtualisation.docker = lib.mkIf dockerCfg.enable {
+    enable = true;
+    enableOnBoot = dockerCfg.enableOnBoot;
+    package = pkgs.docker_29;
+    autoPrune = {
       enable = true;
-      enableOnBoot = dockerCfg.enableOnBoot;
-      package = pkgs.docker_29;
-      autoPrune = {
-        enable = true;
-        dates = "weekly";
-      };
+      dates = "weekly";
     };
   };
 
   users.users.${settings.user.name}.extraGroups = lib.optional dockerCfg.enable "docker";
 
   # Підтримка сторонніх динамічних бінарників та AppImage
-  services.envfs.enable = false;
   programs.appimage = {
     enable = true;
     binfmt = true;

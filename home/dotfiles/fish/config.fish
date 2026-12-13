@@ -1,7 +1,5 @@
 set -g fish_greeting
 
-set -gx STARSHIP_CONFIG "$HOME/.config/themes/current/starship.toml"
-
 function __load_fish_theme
   set -l theme_file "$HOME/.config/themes/current/theme.fish"
   if test -r "$theme_file"

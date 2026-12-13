@@ -20,10 +20,6 @@ in
 {
   xdg.enable = true;
 
-  home.sessionVariables = {
-    STARSHIP_CONFIG = "${homeDir}/.config/themes/current/starship.toml";
-  };
-
   home.file = {
     ".local/bin/theme-switcher.sh" = {
       source = ../scripts/theme-switcher.sh;

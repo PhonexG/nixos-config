@@ -14,7 +14,6 @@ in
     controls.lockToggle
     controls.screenAwake
     controls.caffeine
-    controls.llmMode
     session.sessionPower
   ];
 

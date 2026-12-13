@@ -110,10 +110,7 @@ let
 in
 {
   config = lib.mkIf settings.features.gaming.enable {
-    programs.steam = {
-      enable = true;
-      gamescopeSession.enable = false;
-    };
+    programs.steam.enable = true;
 
     programs.gamescope = {
       enable = true;
