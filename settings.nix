@@ -236,7 +236,14 @@
         telegram-desktop
         vesktop
         obsidian
-        mpv
+        (mpv.override {
+          youtubeSupport = false;
+          scripts = [
+            mpvScripts.uosc
+            mpvScripts.thumbfast
+            mpvScripts.mpris
+          ];
+        })
       ];
 
     # Утиліти командного рядка
@@ -253,6 +260,7 @@
         jq
         atuin
         nix-your-shell
+        ouch
         libsecret
       ];
 

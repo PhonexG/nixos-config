@@ -102,16 +102,14 @@ in
       cliphist
       xdg-user-dirs
       mpvpaper
-      grim
-      slurp
-      swappy
-      loupe
+      satty
+      swayimg
       brightnessctl
       playerctl
       libnotify
-      pavucontrol
+      pwvucontrol
       networkmanagerapplet
-      imagemagick
+      ffmpeg-headless
       hyprlock
       swayidle
       polkit_gnome

@@ -71,24 +71,6 @@ vim.lsp.config("lua_ls", {
   },
 })
 
-vim.lsp.config("pyright", {
-  settings = {
-    pyright = {
-      -- Let ruff handle import organization
-      disableOrganizeImports = true,
-    },
-    python = {
-      analysis = {
-        typeCheckingMode = "basic",
-        diagnosticMode = "openFilesOnly",
-        autoSearchPaths = true,
-        autoImportCompletions = true,
-        useLibraryCodeForTypes = true,
-      },
-    },
-  },
-})
-
 vim.lsp.config("ruff", {
   on_attach = function(client)
     -- Let pyright handle hover documentation
@@ -120,13 +102,16 @@ vim.lsp.config("nil_ls", {
 
 -- Enable language servers (binaries provided via Nix in home/neovim.nix)
 vim.lsp.enable({
-  "pyright",
+  "ty",
   "ruff",
-  "clangd",
   "nil_ls",
   "lua_ls",
   "bashls",
 })
+
+if vim.fn.executable("clangd") == 1 then
+  vim.lsp.enable("clangd")
+end
 
 -- Buffer-local LSP keymaps (only active when an LSP attaches)
 vim.api.nvim_create_autocmd("LspAttach", {

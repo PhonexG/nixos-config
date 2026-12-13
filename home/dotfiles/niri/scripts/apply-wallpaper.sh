@@ -45,10 +45,8 @@ else
 fi
 
 if [[ ! -f "$WALL" ]]; then
-  if command -v magick >/dev/null 2>&1; then
-    magick -size 2560x1440 gradient:'#0f172a-#312e81' \
-      -fill 'rgba(255,255,255,0.08)' -draw 'circle 2100,260 2500,260' \
-      -fill 'rgba(255,255,255,0.06)' -draw 'circle 360,1180 760,1180' "$DEFAULT_WALL"
+  if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpeg -y -v error -f lavfi -i "color=c=0x1b2028:s=2560x1440:d=1" -frames:v 1 "$DEFAULT_WALL"
     WALL="$DEFAULT_WALL"
   else
     notify-send "Wallpaper" "No wallpaper found" || true
@@ -165,8 +163,8 @@ if ! is_video_wall "$WALL"; then
   SCALED_WALL="$SCALED_DIR/$(basename "$WALL").jpg"
   if [[ -f "$SCALED_WALL" && "$SCALED_WALL" -nt "$WALL" ]]; then
     PLAY_WALL="$SCALED_WALL"
-  elif command -v magick >/dev/null 2>&1; then
-    ( nice -n 19 magick "$WALL" -auto-orient -resize '1920x1200^' -gravity center -extent '1920x1200' -quality 94 "$SCALED_WALL.tmp" 2>/dev/null \
+  elif command -v ffmpeg >/dev/null 2>&1; then
+    ( nice -n 19 ffmpeg -y -v error -i "$WALL" -vf "scale=1920:1200:force_original_aspect_ratio=increase,crop=1920:1200" -frames:v 1 -f image2 -c:v mjpeg -q:v 2 "$SCALED_WALL.tmp" 2>/dev/null \
       && mv -f "$SCALED_WALL.tmp" "$SCALED_WALL" ) >/dev/null 2>&1 &
   fi
 fi

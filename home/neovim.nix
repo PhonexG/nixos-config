@@ -47,7 +47,7 @@ in
 
     extraPackages = with pkgs; [
       # Language servers & formatters
-      pyright
+      ty
       nil
       nixfmt
       lua-language-server

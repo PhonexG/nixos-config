@@ -24,7 +24,7 @@ let
 in
 {
   home.activation.ensureKittyRuntimeConfs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mkdir -p "$HOME/.cache"
+    mkdir -p "$HOME/.cache" "$HOME/Pictures/Screenshots"
     [ -f "$HOME/.cache/kitty-blur.conf" ] || printf '# Managed at runtime by blur-adjust.sh\n' > "$HOME/.cache/kitty-blur.conf"
     ${
       if settings.power.eco.disableKittyBlur then
@@ -124,10 +124,26 @@ in
     '';
 
     # --------------------------------------------------------------------------
-    # Hyprlock, Swappy, Micro, Thunar, Rclone
+    # Hyprlock, Swayimg, MPV, Micro, Thunar, Rclone
     # --------------------------------------------------------------------------
     "hypr/hyprlock.conf".source = ./dotfiles/hypr/hyprlock.conf;
-    "swappy/config".source = ./dotfiles/swappy/config;
+    "swayimg/config".text = ''
+      [general]
+      mode = viewer
+
+      [viewer]
+      window = #1b2028
+      scale = optimal
+    '';
+    "mpv/mpv.conf".text = ''
+      vo=gpu-next
+      gpu-api=vulkan
+      hwdec=vaapi
+      osc=no
+      osd-bar=no
+      save-position-on-quit=yes
+      keep-open=yes
+    '';
     "micro/bindings.json".source = ./dotfiles/micro/bindings.json;
     "gtk-3.0/bookmarks".source = ./dotfiles/gtk-3.0/bookmarks;
     "Thunar/uca.xml".source = ./dotfiles/Thunar/uca.xml;
@@ -144,4 +160,127 @@ in
   };
 
   xdg.dataFile."applications/micro.desktop".source = ./dotfiles/applications/micro.desktop;
+
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = {
+      "text/plain" = "micro.desktop";
+      "text/markdown" = "obsidian.desktop";
+      "text/x-nix" = "micro.desktop";
+      "text/x-shellscript" = "kitty-open.desktop";
+      "application/x-shellscript" = "kitty-open.desktop";
+      "text/x-sh" = "kitty-open.desktop";
+      "application/x-sh" = "kitty-open.desktop";
+      "text/x-python" = "micro.desktop";
+      "text/x-c" = "micro.desktop";
+      "text/x-c++" = "micro.desktop";
+      "text/x-rust" = "micro.desktop";
+      "text/x-yaml" = "micro.desktop";
+      "text/x-toml" = "micro.desktop";
+      "application/json" = "micro.desktop";
+      "application/xml" = "micro.desktop";
+      "text/css" = "micro.desktop";
+      "text/x-sql" = "micro.desktop";
+      "text/x-diff" = "micro.desktop";
+      "text/x-makefile" = "micro.desktop";
+      "text/x-cmake" = "micro.desktop";
+      "text/csv" = "micro.desktop";
+      "application/javascript" = "micro.desktop";
+      "text/javascript" = "micro.desktop";
+      "text/x-ini" = "micro.desktop";
+      "text/x-log" = "micro.desktop";
+
+      "text/html" = "zen-beta.desktop";
+      "x-scheme-handler/http" = "zen-beta.desktop";
+      "x-scheme-handler/https" = "zen-beta.desktop";
+      "x-scheme-handler/about" = "zen-beta.desktop";
+      "x-scheme-handler/unknown" = "zen-beta.desktop";
+      "x-scheme-handler/mailto" = "zen-beta.desktop";
+      "x-scheme-handler/chrome" = "zen-beta.desktop";
+      "application/x-extension-htm" = "zen-beta.desktop";
+      "application/x-extension-html" = "zen-beta.desktop";
+      "application/x-extension-shtml" = "zen-beta.desktop";
+      "application/xhtml+xml" = "zen-beta.desktop";
+      "application/x-extension-xhtml" = "zen-beta.desktop";
+      "application/x-extension-xht" = "zen-beta.desktop";
+      "application/pdf" = "zen-beta.desktop";
+
+      "x-scheme-handler/tg" = "org.telegram.desktop.desktop";
+      "x-scheme-handler/tonsite" = "org.telegram.desktop.desktop";
+      "x-scheme-handler/antigravity" = "antigravity.desktop";
+      "x-scheme-handler/discord" = "vesktop.desktop";
+
+      "inode/directory" = "thunar.desktop";
+      "application/x-trash" = "thunar.desktop";
+
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" = "wordcraft.desktop";
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation" = "ai.storyteller.deckcraft.desktop";
+      "application/vnd.openxmlformats-officedocument.presentationml.template" = "ai.storyteller.deckcraft.desktop";
+      "application/vnd.openxmlformats-officedocument.presentationml.slideshow" = "ai.storyteller.deckcraft.desktop";
+      "application/x-deckcraft" = "ai.storyteller.deckcraft.desktop";
+
+      "image/png" = "swayimg.desktop";
+      "image/jpeg" = "swayimg.desktop";
+      "image/webp" = "swayimg.desktop";
+      "image/gif" = "swayimg.desktop";
+      "image/bmp" = "swayimg.desktop";
+      "image/avif" = "swayimg.desktop";
+      "image/heif" = "swayimg.desktop";
+      "image/jxl" = "swayimg.desktop";
+      "image/tiff" = "swayimg.desktop";
+      "image/svg+xml" = "swayimg.desktop";
+
+      "video/mp4" = "mpv.desktop";
+      "video/x-matroska" = "mpv.desktop";
+      "video/webm" = "mpv.desktop";
+      "video/quicktime" = "mpv.desktop";
+      "video/x-msvideo" = "mpv.desktop";
+      "video/mpeg" = "mpv.desktop";
+      "video/ogg" = "mpv.desktop";
+    };
+    associations.added = {
+      "text/plain" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/markdown" = [
+        "obsidian.desktop"
+        "dev.zed.Zed.desktop"
+        "micro.desktop"
+      ];
+      "text/x-nix" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-python" = [
+        "nvim.desktop"
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-c" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-c++" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-rust" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-yaml" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "text/x-toml" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+      "application/json" = [
+        "micro.desktop"
+        "dev.zed.Zed.desktop"
+      ];
+    };
+  };
 }

@@ -31,6 +31,32 @@ let
   swayosd = import ./swayosd-package.nix { inherit pkgs; };
   wallTransition = import ./wall-transition { inherit pkgs; };
 
+  screenshotAnnotate = pkgs.writeShellApplication {
+    name = "screenshot-annotate";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.niri
+      pkgs.satty
+      pkgs.wl-clipboard
+    ];
+    text = ''
+      mkdir -p "$HOME/Pictures/Screenshots"
+      if ! wl-paste --list-types 2>/dev/null | grep -qx 'image/png'; then
+        niri msg action screenshot-screen --write-to-disk false >/dev/null 2>&1 || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+          wl-paste --list-types 2>/dev/null | grep -qx 'image/png' && break
+          sleep 0.05
+        done
+      fi
+      wl-paste --type image/png | satty \
+        --filename - \
+        --output-filename "$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png" \
+        --copy-command wl-copy \
+        --early-exit
+    '';
+  };
+
   osdWatcher = pkgs.writeShellApplication {
     name = "desktop-osd-watch";
     runtimeInputs = [
@@ -487,7 +513,7 @@ let
     }
 
     window-rule {
-        match app-id=r#"^(nmtui-float|nm-connection-editor|\.blueman-manager-wrapped|blueman-manager|org\.pulseaudio\.pavucontrol|pavucontrol)$"#
+        match app-id=r#"^(nmtui-float|nm-connection-editor|\.blueman-manager-wrapped|blueman-manager|com\.saivert\.pwvucontrol|pwvucontrol)$"#
         open-floating true
     }
 
@@ -659,9 +685,10 @@ let
         Mod+V       { toggle-window-floating; }
         Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
-        Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Clipboard" { spawn-sh "region=\"$(slurp)\" && [ -n \"$region\" ] && grim -g \"$region\" - | wl-copy && notify-send \"Screenshot\" \"Area copied to clipboard\""; }
-        Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Area to Swappy" { spawn-sh "region=\"$(slurp)\" && [ -n \"$region\" ] && grim -g \"$region\" - | swappy -f -"; }
-        Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { spawn-sh "mkdir -p ~/Pictures/Screenshots && file=\"$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png\" && grim \"$file\" && wl-copy < \"$file\" && notify-send \"Screenshot\" \"Saved to ~/Pictures/Screenshots\""; }
+        Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Interactive Screenshot" { screenshot; }
+        Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Annotate in Satty" { spawn "screenshot-annotate"; }
+        Mod+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen Save + Copy" { screenshot-screen; }
+        Alt+Print   hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window Save + Copy" { screenshot-window; }
 
         Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
         Mod+P hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Display / Projector" { spawn "~/.config/niri/scripts/menu-control.sh" "display"; }
@@ -677,6 +704,7 @@ in
     wallTransition
     displayLayout
     projectorMode
+    screenshotAnnotate
   ];
 
   home.file.".config/niri/scripts" = {
