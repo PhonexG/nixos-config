@@ -442,7 +442,12 @@ window.thunar .standard-view .view.rubberband {
 
 /* Popovers, menus, and tooltips */
 popover,
-popover.background,
+popover.background {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
 popover > contents,
 menu,
 .menu,
@@ -452,7 +457,12 @@ tooltip.background {
   background-color: @bg_surface;
   color: @fg_primary;
   border: 1px solid @border_subtle;
-  border-radius: 6px;
+  border-radius: 8px;
+}
+
+popover > arrow {
+  background-color: @bg_surface;
+  border: 1px solid @border_subtle;
 }
 
 menuitem,

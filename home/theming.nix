@@ -8,11 +8,12 @@
 let
   homeDir = config.home.homeDirectory;
   app = settings.appearance;
+  ui = app.ui;
   f = settings.fonts;
   barSz = f.sizes.bar;
   barSm = lib.max 8 (barSz - 1);
   barTitle = barSz + 1;
-  barIcon = barSz + 1;
+  barIcon = ui.barIconSize;
   notifSz = f.sizes.notifications;
   notifSm = lib.max 8 (notifSz - 1);
   notifTitle = notifSz + 1;
@@ -48,40 +49,76 @@ in
           font-size: ${toString barSz}px;
       }
 
-      #bar .bar-icon > button label,
-      #bar .bar-icon.item-speaker > box > label,
-      #bar .bluetooth > button label,
-      #tray-toggle-btn label {
+      #bar {
+          min-width: ${toString ui.barWidth}px;
+      }
+
+      #bar .bar-icon > button > label,
+      #bar .bar-icon > button > box > label,
+      #bar .bar-icon > revealer > button > label,
+      #bar .bar-icon > revealer > button > box > label,
+      #bar .item-speaker > label,
+      #bar .item-speaker > box > label {
           font-family: "Symbols Nerd Font Mono", "${f.mono}", monospace;
           font-size: ${toString barIcon}px;
       }
 
-      #bar popover label,
-      #bar popover .popup label {
+      #bar popover .popup,
+      .popup,
+      #bar popover .popup-volume,
+      .popup-volume,
+      #bar popover .popup-wifi,
+      .popup-wifi,
+      #bar popover .popup-bluetooth,
+      .popup-bluetooth {
+          border-radius: ${toString ui.radius}px;
+          border-width: ${toString ui.borderWidth}px;
+          padding: ${toString ui.popupPadding}px;
+      }
+
+      #bar popover .popup label,
+      .popup label {
           font-family: "${f.mono}", monospace;
           font-size: ${toString barSz}px;
       }
 
-      #bar popover .popup .stats {
+      #bar popover .popup .stats,
+      .popup .stats {
           font-family: "JetBrainsMono Nerd Font Mono", "${f.mono}", monospace;
           font-size: ${toString barSm}px;
       }
 
       #bar #clock-btn label,
       #bar popover .popup .status-message,
+      .popup .status-message,
       #bar popover .popup .popup-toggle-btn,
+      .popup .popup-toggle-btn,
       #bar popover .popup .popup-toggle-btn label,
+      .popup .popup-toggle-btn label,
+      #bar popover .popup .popup-footer-btn,
+      .popup .popup-footer-btn,
       #bar popover .popup .popup-footer-btn label,
-      #bar popover .popup-wifi .status-message,
-      #bar popover .popup-bluetooth .status-message {
+      .popup .popup-footer-btn label,
+      #bar popover .popup-volume dropdown > button,
+      .popup-volume dropdown > button,
+      #bar popover .popup-volume dropdown > button label,
+      .popup-volume dropdown > button label,
+      #bar popover .popup-volume scale value,
+      .popup-volume scale value,
+      #bar popover .popup-volume .app-box > label,
+      .popup-volume .app-box > label {
           font-size: ${toString barSm}px;
       }
 
-      #bar popover .popup .popup-list-item label {
+      #bar popover .popup .popup-list-item label,
+      .popup .popup-list-item label {
           font-size: ${toString barSz}px;
       }
 
-      #bar popover .popup .popup-header .popup-title {
+      #bar popover .popup .popup-header .popup-title,
+      #bar popover .popup .popup-title,
+      .popup .popup-header .popup-title,
+      .popup .popup-title {
           font-size: ${toString barTitle}px;
       }
     '';

@@ -147,6 +147,9 @@ let
               sleep 1.2
               display-layout apply >/dev/null 2>&1 || true
               niri_action power-on-monitors
+              sleep 1.3
+              display-layout apply >/dev/null 2>&1 || true
+              niri_action power-on-monitors
             ) </dev/null >/dev/null 2>&1 &
           fi
           # Instant F6/F9 mute LED recovery after resume without killing child `pactl subscribe`

@@ -3,9 +3,9 @@ position = "left"
 anchor_to_edges = true
 layer = "top"
 exclusive_zone = true
-height = 26
-popup_gap = 4
-popup_autohide = true
+height = 34
+popup_gap = 6
+popup_autohide = false
 icon_theme = "Papirus-Dark"
 
 [ironvar_defaults]
@@ -17,6 +17,9 @@ autolock_off = "false"
 screen_awake = "false"
 notifications_status = "Notifications: loading status…"
 wifi_summary = "Wi-Fi\nLeft click: Wi-Fi popup · Right click: toggle Wi-Fi"
+bt_summary = "Bluetooth\nLeft click: Bluetooth popup · Right click: toggle Bluetooth"
+volume_summary = "Audio\nLeft click: mixer · Middle click: audio settings · Right click: mute · Scroll: ±5%"
+cpu_summary = "CPU: loading…\nClick for per-core details"
 battery_summary = "Battery: loading…"
 wifi_toggle_label = "On"
 wifi_status_msg = "Scanning networks…"
@@ -33,6 +36,21 @@ wifi_item_5_show = "false"
 wifi_item_5_label = ""
 wifi_item_6_show = "false"
 wifi_item_6_label = ""
+bt_toggle_label = "Off"
+bt_status_msg = "Loading Bluetooth…"
+bt_status_show = "true"
+bt_item_1_show = "false"
+bt_item_1_label = ""
+bt_item_2_show = "false"
+bt_item_2_label = ""
+bt_item_3_show = "false"
+bt_item_3_label = ""
+bt_item_4_show = "false"
+bt_item_4_label = ""
+bt_item_5_show = "false"
+bt_item_5_label = ""
+bt_item_6_show = "false"
+bt_item_6_label = ""
 
 [margin]
 top = 0
@@ -44,7 +62,7 @@ right = 0
 type = "custom"
 name = "launcher"
 class = "bar-icon item-launcher"
-tooltip = "Application launcher"
+tooltip = "Applications (Mod+D)"
 
 [[start.bar]]
 type = "button"
@@ -71,23 +89,32 @@ on_click = "popup:toggle"
 [[center.popup]]
 type = "box"
 orientation = "vertical"
+class = "popup-card"
 
 [[center.popup.widgets]]
-type = "label"
-class = "popup-title"
-label = "{{300000:LC_TIME=en_US.UTF-8 date +'%A, %d %B %Y'}}"
+type = "box"
+orientation = "horizontal"
+class = "popup-header"
+widgets = [
+  { type = "label", class = "popup-title", label = "󰃭  {{300000:LC_TIME=en_US.UTF-8 date +'%A, %d %B %Y'}}" },
+]
 
 [[center.popup.widgets]]
-type = "label"
-class = "stats"
-justify = "left"
-label = "{{300000:LC_TIME=en_US.UTF-8 cal}}"
+type = "box"
+orientation = "vertical"
+class = "stats-card"
+widgets = [
+  { type = "box", orientation = "horizontal", halign = "center", widgets = [
+    { type = "label", class = "stats", justify = "left", label = "{{300000:LC_TIME=en_US.UTF-8 cal}}" },
+  ] },
+]
 
 [[end]]
 type = "custom"
 name = "tray-expander"
-class = "item-tray-toggle"
+class = "bar-icon item-tray-toggle"
 orientation = "vertical"
+tooltip = "System tray"
 
 [[end.bar]]
 type = "button"
@@ -95,14 +122,13 @@ name = "tray-toggle-btn"
 label = "#tray_arrow"
 justify = "center"
 orientation = "horizontal"
-tooltip = "Tray — click to open / close"
 on_click = "!/home/oni/.config/ironbar/controls.sh tray-toggle"
 
 [[end]]
 type = "tray"
 name = "tray"
 direction = "vertical"
-icon_size = 14
+icon_size = 13
 prefer_theme_icons = true
 show_if = "#tray_open"
 transition_type = "none"
@@ -125,16 +151,18 @@ on_click = "popup:toggle"
 [[end.popup]]
 type = "box"
 orientation = "vertical"
-class = "popup-wifi-box"
+class = "popup-card popup-wifi-box"
 
 [[end.popup.widgets]]
 type = "box"
 orientation = "horizontal"
 class = "popup-header"
 widgets = [
-  { type = "label", class = "popup-title", label = "Wi-Fi" },
-  { type = "button", class = "popup-toggle-btn", label = "#wifi_toggle_label", on_click = "!/home/oni/.config/ironbar/controls.sh wifi-toggle-power" },
-  { type = "button", class = "popup-icon-btn", label = "󰑐", on_click = "!/home/oni/.config/ironbar/controls.sh wifi-refresh" },
+  { type = "label", class = "popup-title", label = "󰤨  Wi-Fi", justify = "left" },
+  { type = "box", orientation = "horizontal", halign = "end", class = "popup-header-actions", widgets = [
+    { type = "button", class = "popup-toggle-btn", label = "#wifi_toggle_label", on_click = "!/home/oni/.config/ironbar/controls.sh wifi-toggle-power" },
+    { type = "button", class = "popup-icon-btn", label = "󰑐", on_click = "!/home/oni/.config/ironbar/controls.sh wifi-refresh" },
+  ] },
 ]
 
 [[end.popup.widgets]]
@@ -149,55 +177,55 @@ transition_type = "none"
 type = "button"
 name = "wifi-item-1"
 class = "popup-list-item"
-label = "#wifi_item_1_label"
 show_if = "#wifi_item_1_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 1"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_1_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
 name = "wifi-item-2"
 class = "popup-list-item"
-label = "#wifi_item_2_label"
 show_if = "#wifi_item_2_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 2"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_2_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
 name = "wifi-item-3"
 class = "popup-list-item"
-label = "#wifi_item_3_label"
 show_if = "#wifi_item_3_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 3"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_3_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
 name = "wifi-item-4"
 class = "popup-list-item"
-label = "#wifi_item_4_label"
 show_if = "#wifi_item_4_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 4"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_4_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
 name = "wifi-item-5"
 class = "popup-list-item"
-label = "#wifi_item_5_label"
 show_if = "#wifi_item_5_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 5"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_5_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
 name = "wifi-item-6"
 class = "popup-list-item"
-label = "#wifi_item_6_label"
 show_if = "#wifi_item_6_show"
 transition_type = "none"
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-connect 6"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#wifi_item_6_label", justify = "left" }] }]
 
 [[end.popup.widgets]]
 type = "button"
@@ -207,33 +235,105 @@ label = "󰒓  Advanced..."
 on_click = "!/home/oni/.config/ironbar/controls.sh wifi-advanced"
 
 [[end]]
-type = "bluetooth"
+type = "custom"
 name = "bluetooth"
 class = "bar-icon item-bluetooth"
-icon_size = 14
+tooltip = "#bt_summary"
 on_click_right = "/home/oni/.config/ironbar/controls.sh bt-toggle-power"
 
-[end.format]
-not_found = ""
-disabled = "󰂲"
-enabled = "󰂯"
-connected = "󰂱"
-connected_battery = "󰂱"
+[[end.bar]]
+type = "button"
+name = "bluetooth-btn"
+label = "{{watch:/home/oni/.config/ironbar/controls.sh bt-watch}}"
+justify = "center"
+orientation = "horizontal"
+on_click = "popup:toggle"
 
-[end.popup]
-header = "󰂯  Bluetooth"
-disabled = "Bluetooth is turned off"
-max_height = { pixels = 340 }
+[[end.popup]]
+type = "box"
+orientation = "vertical"
+class = "popup-card popup-bt-box"
 
-[end.popup.device]
-header = "{device_alias}"
-header_battery = "{device_alias} · {device_battery_percent}%"
-footer = "{device_status}"
-footer_battery = "{device_status} · {device_battery_percent}%"
+[[end.popup.widgets]]
+type = "box"
+orientation = "horizontal"
+class = "popup-header"
+widgets = [
+  { type = "label", class = "popup-title", label = "󰂯  Bluetooth", justify = "left" },
+  { type = "box", orientation = "horizontal", halign = "end", class = "popup-header-actions", widgets = [
+    { type = "button", class = "popup-toggle-btn", label = "#bt_toggle_label", on_click = "!/home/oni/.config/ironbar/controls.sh bt-toggle-power" },
+    { type = "button", class = "popup-icon-btn", label = "󰑐", on_click = "!/home/oni/.config/ironbar/controls.sh bt-refresh" },
+  ] },
+]
 
-[end.truncate_popup]
-mode = "end"
-max_length = 22
+[[end.popup.widgets]]
+type = "label"
+class = "status-message"
+justify = "left"
+label = "#bt_status_msg"
+show_if = "#bt_status_show"
+transition_type = "none"
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-1"
+class = "popup-list-item"
+show_if = "#bt_item_1_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 1"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_1_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-2"
+class = "popup-list-item"
+show_if = "#bt_item_2_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 2"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_2_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-3"
+class = "popup-list-item"
+show_if = "#bt_item_3_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 3"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_3_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-4"
+class = "popup-list-item"
+show_if = "#bt_item_4_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 4"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_4_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-5"
+class = "popup-list-item"
+show_if = "#bt_item_5_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 5"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_5_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-item-6"
+class = "popup-list-item"
+show_if = "#bt_item_6_show"
+transition_type = "none"
+on_click = "!/home/oni/.config/ironbar/controls.sh bt-device-toggle 6"
+widgets = [{ type = "box", orientation = "horizontal", halign = "start", widgets = [{ type = "label", label = "#bt_item_6_label", justify = "left" }] }]
+
+[[end.popup.widgets]]
+type = "button"
+name = "bt-advanced-btn"
+class = "popup-footer-btn"
+label = "󰒓  Advanced..."
+on_click = "!/home/oni/.config/ironbar/controls.sh bluetooth-advanced"
 
 [[end]]
 type = "custom"
@@ -263,7 +363,7 @@ popup_orientation = "vertical"
 sink_slider_orientation = "horizontal"
 source_slider_orientation = "horizontal"
 max_volume = 100
-tooltip = "Volume: {percentage}%\nLeft click: mixer · Middle click: audio settings · Right click: mute · Wheel: ±5%"
+tooltip = "#volume_summary"
 on_click_middle = "pwvucontrol"
 on_click_right = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
 on_scroll_up = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
@@ -298,7 +398,7 @@ max_length = 22
 type = "custom"
 name = "cpu"
 class = "bar-icon item-cpu"
-tooltip = "CPU usage"
+tooltip = "#cpu_summary"
 
 [[end.bar]]
 type = "button"
@@ -311,17 +411,23 @@ on_click = "popup:toggle"
 [[end.popup]]
 type = "box"
 orientation = "vertical"
+class = "popup-card"
 
 [[end.popup.widgets]]
-type = "label"
-class = "popup-title"
-label = "Processor"
+type = "box"
+orientation = "horizontal"
+class = "popup-header"
+widgets = [
+  { type = "label", class = "popup-title", label = "󰻠  Processor" },
+]
 
 [[end.popup.widgets]]
-type = "label"
-class = "stats"
-justify = "left"
-label = "{{watch:python3 /home/oni/.config/ironbar/panel-status.py cpu}}"
+type = "box"
+orientation = "vertical"
+class = "stats-card"
+widgets = [
+  { type = "label", class = "stats", justify = "left", label = "{{watch:python3 /home/oni/.config/ironbar/panel-status.py cpu}}" },
+]
 
 [[end]]
 type = "custom"
@@ -333,6 +439,7 @@ tooltip = "Keep Screen On ACTIVE · Click to disable"
 type = "button"
 name = "screen-awake-btn"
 label = "󰛐"
+justify = "center"
 orientation = "horizontal"
 show_if = "#screen_awake"
 transition_type = "none"
@@ -348,6 +455,7 @@ tooltip = "Caffeine Mode ON · Click to disable"
 type = "button"
 name = "caffeine-mode-btn"
 label = "󰅶"
+justify = "center"
 orientation = "horizontal"
 show_if = "#caffeine_mode"
 transition_type = "none"
@@ -363,6 +471,7 @@ tooltip = "Auto-Lock on Sleep OFF · Click to re-enable"
 type = "button"
 name = "autolock-off-btn"
 label = "󰌿"
+justify = "center"
 orientation = "horizontal"
 show_if = "#autolock_off"
 transition_type = "none"
@@ -378,6 +487,7 @@ tooltip = "Eco Mode ON · Click to disable"
 type = "button"
 name = "eco-mode-btn"
 label = "󰌪"
+justify = "center"
 orientation = "horizontal"
 show_if = "#eco_mode"
 transition_type = "none"
@@ -400,14 +510,20 @@ on_click = "popup:toggle"
 [[end.popup]]
 type = "box"
 orientation = "vertical"
+class = "popup-card"
 
 [[end.popup.widgets]]
-type = "label"
-class = "popup-title"
-label = "Battery"
+type = "box"
+orientation = "horizontal"
+class = "popup-header"
+widgets = [
+  { type = "label", class = "popup-title", label = "󰁹  Battery" },
+]
 
 [[end.popup.widgets]]
-type = "label"
-class = "stats"
-justify = "left"
-label = "{{watch:python3 /home/oni/.config/ironbar/panel-status.py battery}}"
+type = "box"
+orientation = "vertical"
+class = "stats-card"
+widgets = [
+  { type = "label", class = "stats", justify = "left", label = "{{watch:python3 /home/oni/.config/ironbar/panel-status.py battery}}" },
+]

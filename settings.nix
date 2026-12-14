@@ -57,6 +57,16 @@
       accent = "mauve";
       theme = "catppuccin-mocha-mauve";
     };
+
+    ui = {
+      barWidth = 34; # Ширина лівої панелі Ironbar (px)
+      barIconSize = 13; # Розмір іконок на панелі Ironbar (px)
+      osdIconSize = 13; # Розмір іконок у компактному SwayOSD (px)
+      radius = 8; # Єдиний радіус вікон/попапів/OSD/карток (px)
+      radiusSmall = 6; # Внутрішні кнопки/рядки/поля (px)
+      borderWidth = 1; # Єдина товщина рамок (px)
+      popupPadding = 10; # Внутрішній відступ попапів/карток (px)
+    };
   };
 
   # ----------------------------------------------------------------------------
@@ -74,9 +84,9 @@
     sizes = {
       terminal = 12.5; # Kitty (pt)
       launcher = 11.5; # Fuzzel (pt)
-      bar = 12; # Ironbar (px)
+      bar = 11; # Ironbar (px)
       notifications = 12; # SwayNC (px)
-      osd = 10; # SwayOSD (px)
+      osd = 11; # SwayOSD (px)
     };
 
     packages =

@@ -27,6 +27,7 @@
 }
 
 window,
+window.background,
 .background {
     background-color: transparent;
 }
@@ -34,8 +35,8 @@ window,
 #bar {
     background-color: @bg_surface;
     border-right: 1px solid @border_subtle;
-    padding: 4px 0;
-    min-width: 32px;
+    padding: 6px 0;
+    min-width: 34px;
 }
 
 #bar #start,
@@ -46,20 +47,24 @@ window,
     margin: 0;
 }
 
-#bar button,
+#bar .bar-icon > button,
+#bar .bar-icon > revealer > button,
 #bar .item-speaker {
     background-color: transparent;
     border: none;
     border-radius: 6px;
     min-width: 26px;
     min-height: 26px;
-    margin: 2px 3px;
+    margin: 2px 4px;
     padding: 0;
 }
 
-#bar button:hover,
-#bar button:active,
-#bar button:checked,
+#bar .bar-icon > button:hover,
+#bar .bar-icon > button:active,
+#bar .bar-icon > button:checked,
+#bar .bar-icon > revealer > button:hover,
+#bar .bar-icon > revealer > button:active,
+#bar .bar-icon > revealer > button:checked,
 #bar .item-speaker:hover {
     background-color: @bg_hover;
 }
@@ -70,30 +75,31 @@ window,
     padding: 0;
 }
 
-#bar .bar-icon.item-speaker {
+#bar .item-speaker > box,
+#bar .item-speaker > button {
     min-width: 26px;
     min-height: 26px;
-    margin: 2px 3px;
-    padding: 0;
-}
-
-#bar .bar-icon.item-speaker > box {
     margin: 0;
     padding: 0;
 }
 
-#bar .bar-icon.item-speaker > box > label {
-    margin: 0;
-    padding: 0 0 0 6px;
-}
-
-#bar .bar-icon > button label,
-#bar .bar-icon.item-speaker > box > label,
-#bar .bluetooth > button label,
-#tray-toggle-btn label {
+#bar .bar-icon > button > label,
+#bar .bar-icon > button > box > label,
+#bar .bar-icon > revealer > button > label,
+#bar .bar-icon > revealer > button > box > label,
+#bar .item-speaker > label,
+#bar .item-speaker > box > label {
     font-family: "Symbols Nerd Font Mono", "JetBrainsMono Nerd Font Mono", monospace;
     font-size: 13px;
+    min-width: 26px;
     color: @fg_primary;
+    margin: 0;
+    padding: 0;
+}
+
+#bar .item-speaker > label,
+#bar .item-speaker > box > label {
+    padding: 0 0 0 4px;
 }
 
 #bar .item-launcher label {
@@ -119,7 +125,12 @@ window,
     color: @status_warn;
 }
 
-#bar button:hover label {
+#bar .bar-icon > button:hover > label,
+#bar .bar-icon > button:hover > box > label,
+#bar .bar-icon > revealer > button:hover > label,
+#bar .bar-icon > revealer > button:hover > box > label,
+#bar .item-speaker:hover > label,
+#bar .item-speaker:hover > box > label {
     color: @accent_primary;
 }
 
@@ -128,13 +139,13 @@ window,
 #bar .tray > box {
     background-color: transparent;
     border: none;
-    min-width: 32px;
+    min-width: 34px;
     margin: 0;
     padding: 0;
 }
 
 #bar .tray menubutton {
-    min-width: 32px;
+    min-width: 34px;
     margin: 0;
     padding: 0;
 }
@@ -143,10 +154,10 @@ window,
     background-color: transparent;
     border: none;
     border-radius: 6px;
-    min-width: 0;
-    min-height: 0;
-    margin: 2px 3px;
-    padding: 6px;
+    min-width: 26px;
+    min-height: 26px;
+    margin: 2px 4px;
+    padding: 0;
 }
 
 #bar .tray button box,
@@ -197,7 +208,7 @@ window,
     border: none;
     border-radius: 6px;
     min-width: 26px;
-    margin: 2px 3px;
+    margin: 2px 4px;
     padding: 4px 0;
 }
 
@@ -207,7 +218,8 @@ window,
 }
 
 #bar #clock-btn label {
-    font-size: 11px;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 10px;
     color: @fg_primary;
     padding: 0;
     margin: 0;
@@ -216,15 +228,7 @@ window,
 /* Popups, context menus, and tooltips (GTK4) */
 popover,
 popover.background,
-popover > arrow {
-    background-color: transparent;
-    border: none;
-    border-radius: 10px;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
-}
-
+popover > arrow,
 popover > contents {
     background-color: transparent;
     border: none;
@@ -263,25 +267,34 @@ dropdown popover listview > row:selected {
     color: @fg_selected;
 }
 
+#bar popover .popup,
 .popup {
     background-color: @bg_surface;
     color: @fg_primary;
     border: 1px solid @border_subtle;
     border-radius: 8px;
     padding: 10px;
+    min-width: 0;
 }
 
-/* Prevent bar icon/button rules from leaking into GTK4 popover descendants */
-#bar popover label,
-#bar popover .popup label {
+#bar popover .popup-wifi-box,
+#bar popover .popup-bt-box,
+.popup-wifi-box,
+.popup-bt-box {
+    min-width: 230px;
+}
+
+#bar popover .popup label,
+.popup label {
     font-family: "JetBrainsMono Nerd Font", monospace;
-    font-size: 12px;
+    font-size: 11px;
     color: @fg_primary;
     margin: 0;
     padding: 0;
 }
 
-#bar popover .popup button {
+#bar popover .popup button,
+.popup button {
     min-width: 0;
     min-height: 18px;
     margin: 0;
@@ -292,17 +305,21 @@ dropdown popover listview > row:selected {
 }
 
 #bar popover .popup button:hover,
-#bar popover .popup button:focus {
+#bar popover .popup button:focus,
+.popup button:hover,
+.popup button:focus {
     background-color: @bg_selected;
     color: @fg_selected;
     border-color: @accent_primary;
 }
 
-#bar popover .popup button:disabled {
+#bar popover .popup button:disabled,
+.popup button:disabled {
     color: @fg_muted;
 }
 
-#bar popover .popup button.connected {
+#bar popover .popup button.connected,
+.popup button.connected {
     border: 1px solid @accent_primary;
 }
 
@@ -322,7 +339,7 @@ tooltip.background {
     background-color: @bg_surface;
     border: 1px solid @border_subtle;
     border-radius: 8px;
-    padding: 4px 8px;
+    padding: 5px 9px;
     color: @fg_primary;
 }
 
@@ -333,27 +350,26 @@ tooltip label {
 
 scale trough {
     background-color: @bg_hover;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 4px;
     min-height: 4px;
 }
 
 scale highlight {
     background-color: @accent_primary;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 4px;
     min-height: 4px;
 }
 
 scale slider {
     background-color: @fg_primary;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 10px;
     min-height: 10px;
     margin: -3px;
 }
 
-#bar popover switch image,
 .popup switch image {
     opacity: 0;
     min-width: 0;
@@ -367,7 +383,7 @@ scale slider {
     color: transparent;
     background-color: @bg_hover;
     border: 1px solid @border_subtle;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 34px;
     min-height: 18px;
     padding: 2px;
@@ -380,80 +396,185 @@ scale slider {
 
 .popup switch slider {
     background-color: @fg_primary;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 12px;
     min-height: 12px;
     margin: 0;
 }
 
-/* Shared popup controls */
-.popup button {
-    background-color: @bg_hover;
-    border: 1px solid @border_subtle;
-    border-radius: 6px;
-    padding: 6px 10px;
-    min-height: 18px;
+/* Unified popup header, stats card, and list items */
+#bar popover .popup .popup-header,
+.popup .popup-header {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid @border_subtle;
 }
 
-.popup button:hover,
-.popup button:focus {
-    background-color: @bg_selected;
-    color: @fg_selected;
-    border-color: @accent_primary;
-}
-
-.popup button:disabled {
-    color: @fg_muted;
-}
-
-.popup button.connected {
-    border: 1px solid @accent_primary;
-}
-
-#bar popover .popup .popup-title {
+#bar popover .popup .popup-title,
+.popup .popup-title {
     color: @accent_primary;
+    font-size: 12px;
     font-weight: bold;
-    padding: 0 0 8px;
+    min-width: 0;
+    padding: 0;
+    margin: 0 8px 0 0;
 }
 
-#bar popover .popup entry {
+#bar popover .popup-wifi-box .popup-title,
+#bar popover .popup-bt-box .popup-title,
+.popup-wifi-box .popup-title,
+.popup-bt-box .popup-title {
+    min-width: 145px;
+}
+
+#bar popover .popup .stats-card,
+.popup .stats-card {
     background-color: @bg_base;
     border: 1px solid @border_subtle;
     border-radius: 6px;
-    padding: 8px;
-    caret-color: @fg_primary;
+    padding: 7px 9px;
 }
 
-#bar popover .popup entry:focus {
+#bar popover .popup .stats,
+.popup .stats {
+    font-family: "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", monospace;
+    font-size: 10px;
+    color: @fg_primary;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+}
+
+#bar popover .popup .status-message,
+.popup .status-message {
+    color: @fg_muted;
+    font-size: 10px;
+    padding: 3px 2px 5px;
+}
+
+#bar popover .popup .popup-toggle-btn,
+#bar popover .popup .popup-icon-btn,
+.popup .popup-toggle-btn,
+.popup .popup-icon-btn {
+    background-color: @bg_hover;
+    border: 1px solid @border_subtle;
+    border-radius: 6px;
+    color: @fg_primary;
+    min-height: 20px;
+}
+
+#bar popover .popup .popup-toggle-btn,
+.popup .popup-toggle-btn {
+    padding: 2px 8px;
+    margin-left: 4px;
+    font-size: 10px;
+}
+
+#bar popover .popup .popup-toggle-btn label,
+.popup .popup-toggle-btn label {
+    font-size: 10px;
+}
+
+#bar popover .popup .popup-icon-btn,
+.popup .popup-icon-btn {
+    padding: 2px 6px;
+    margin-left: 4px;
+    min-width: 20px;
+    font-size: 11px;
+}
+
+#bar popover .popup .popup-icon-btn label,
+.popup .popup-icon-btn label {
+    font-size: 11px;
+}
+
+#bar popover .popup .popup-toggle-btn:hover,
+#bar popover .popup .popup-toggle-btn:focus,
+#bar popover .popup .popup-icon-btn:hover,
+#bar popover .popup .popup-icon-btn:focus,
+.popup .popup-toggle-btn:hover,
+.popup .popup-toggle-btn:focus,
+.popup .popup-icon-btn:hover,
+.popup .popup-icon-btn:focus {
+    background-color: @bg_selected;
     border-color: @accent_primary;
 }
 
-#bar popover .popup .status-message {
-    color: @fg_muted;
-    font-size: 11px;
+#bar popover .popup .popup-list-item,
+.popup .popup-list-item {
+    background-color: @bg_base;
+    border: 1px solid @border_subtle;
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin: 2px 0;
+    min-height: 22px;
+    color: @fg_primary;
 }
 
-#bar popover .popup .stats {
-    font-family: "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", monospace;
-    font-size: 11px;
-    min-width: 210px;
-    padding: 4px 2px;
+#bar popover .popup .popup-list-item:hover,
+#bar popover .popup .popup-list-item:focus,
+.popup .popup-list-item:hover,
+.popup .popup-list-item:focus {
+    background-color: @bg_selected;
+    border-color: @accent_primary;
 }
 
-/* Volume popup */
+#bar popover .popup .popup-list-item:hover label,
+#bar popover .popup .popup-list-item:focus label,
+.popup .popup-list-item:hover label,
+.popup .popup-list-item:focus label {
+    color: @fg_selected;
+}
+
+#bar popover .popup .popup-list-item label,
+.popup .popup-list-item label {
+    font-size: 11px;
+    color: @fg_primary;
+}
+
+#bar popover .popup .popup-footer-btn,
+.popup .popup-footer-btn {
+    background-color: @bg_hover;
+    border: 1px solid @border_subtle;
+    border-radius: 6px;
+    padding: 4px 8px;
+    margin-top: 6px;
+    min-height: 20px;
+    font-size: 10px;
+    color: @fg_primary;
+}
+
+#bar popover .popup .popup-footer-btn label,
+.popup .popup-footer-btn label {
+    font-size: 10px;
+}
+
+#bar popover .popup .popup-footer-btn:hover,
+#bar popover .popup .popup-footer-btn:focus,
+.popup .popup-footer-btn:hover,
+.popup .popup-footer-btn:focus {
+    background-color: @bg_selected;
+    border-color: @accent_primary;
+}
+
+/* Volume popup (unified with Rail Dark popup cards) */
+#bar popover .popup-volume,
 .popup-volume {
     padding: 10px;
     border-radius: 8px;
     border: 1px solid @border_subtle;
     background-color: @bg_surface;
+    min-width: 230px;
 }
 
+#bar popover .popup-volume .device-box,
 .popup-volume .device-box {
-    min-width: 150px;
-    padding: 2px;
-    padding-right: 0;
-    margin-right: 0;
-    border-right: none;
+    background-color: @bg_base;
+    border: 1px solid @border_subtle;
+    border-radius: 6px;
+    padding: 8px;
+    margin: 0;
+    min-width: 0;
 }
 
 .popup-volume .apps-box {
@@ -465,354 +586,112 @@ scale slider {
 .popup-volume .app-box {
     background-color: @bg_base;
     border: 1px solid @border_subtle;
-    border-radius: 8px;
-    padding: 8px 10px;
-    margin: 8px 0 0 0;
-    min-width: 190px;
-}
-
-.popup-volume .app-box:last-child {
-    margin-bottom: 0;
+    border-radius: 6px;
+    padding: 8px;
+    margin: 6px 0 0 0;
+    min-width: 0;
 }
 
 #bar popover .popup-volume .app-box .title,
-#bar popover .popup-volume .app-box > label {
-    font-size: 11px;
+#bar popover .popup-volume .app-box > label,
+.popup-volume .app-box .title,
+.popup-volume .app-box > label {
+    font-size: 10px;
     font-weight: bold;
     color: @fg_primary;
-    margin-bottom: 2px;
-}
-
-/* Device selector dropdown — avoid double border (GTK4 dropdown + legacy combobox) */
-.popup-volume dropdown,
-.popup-volume combobox,
-.popup-volume .device-selector {
-    background-color: transparent;
-    border: none;
-    padding: 0;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
 }
 
 #bar popover .popup-volume dropdown > button,
 #bar popover .popup-volume combobox button,
-#bar popover .popup-volume .device-selector button {
-    font-size: 11px;
-    min-height: 26px;
-    padding: 4px 8px;
+#bar popover .popup-volume .device-selector button,
+.popup-volume dropdown > button,
+.popup-volume combobox button,
+.popup-volume .device-selector button {
+    font-size: 10px;
+    min-height: 22px;
+    padding: 3px 7px;
     border-radius: 6px;
-    background-color: @bg_base;
+    background-color: @bg_surface;
     border: 1px solid @border_subtle;
     color: @fg_primary;
 }
 
-#bar popover .popup-volume dropdown > button label {
-    font-size: 11px;
+#bar popover .popup-volume dropdown > button label,
+.popup-volume dropdown > button label {
+    font-size: 10px;
 }
 
-#bar popover .popup-volume dropdown > button:hover,
-#bar popover .popup-volume dropdown > button:focus,
-#bar popover .popup-volume combobox button:hover,
-#bar popover .popup-volume combobox button:focus,
-#bar popover .popup-volume .device-selector button:hover,
-#bar popover .popup-volume .device-selector button:focus {
+.popup-volume dropdown > button:hover,
+.popup-volume dropdown > button:focus,
+.popup-volume combobox button:hover,
+.popup-volume combobox button:focus,
+.popup-volume .device-selector button:hover,
+.popup-volume .device-selector button:focus {
     background-color: @bg_selected;
     border-color: @accent_primary;
 }
 
-.popup-volume combobox cellview {
-    font-size: 11px;
-}
-
-.popup-volume combobox arrow {
-    color: @fg_muted;
-    min-width: 14px;
-    min-height: 14px;
-    margin-left: 6px;
-}
-
-/* Volume sliders — separate vertical (device) and horizontal (apps) */
-.popup-volume .slider,
 .popup-volume scale {
     padding: 4px 0;
+    margin: 0;
 }
 
 .popup-volume scale value {
-    font-size: 11px;
+    min-width: 30px;
+    font-size: 10px;
     font-weight: bold;
     color: @fg_muted;
-    margin: 0 6px 4px 6px;
-}
-
-.popup-volume .device-box scale value {
-    color: @fg_primary;
-    font-size: 12px;
-    margin-bottom: 6px;
+    margin: 0 6px 0 0;
 }
 
 .popup-volume scale trough {
     background-color: @bg_hover;
-    border-radius: 99px;
-}
-
-.popup-volume scale.vertical trough {
-    min-width: 6px;
-    min-height: 124px;
+    border-radius: 999px;
 }
 
 .popup-volume scale.horizontal trough {
-    min-width: 180px;
-    min-height: 6px;
-}
-
-.popup-volume .app-box scale trough {
-    background-color: @bg_surface;
+    min-width: 140px;
+    min-height: 4px;
 }
 
 .popup-volume scale highlight,
 .popup-volume scale fill {
     background-color: @accent_primary;
-    border-radius: 99px;
-    min-width: 6px;
-    min-height: 6px;
+    border-radius: 999px;
+    min-width: 4px;
+    min-height: 4px;
 }
 
 .popup-volume scale slider {
     background-color: @fg_primary;
     border: 2px solid @accent_primary;
-    border-radius: 99px;
+    border-radius: 999px;
     min-width: 12px;
     min-height: 12px;
     margin: -4px;
 }
 
-.popup-volume scale slider:hover {
-    background-color: @accent_secondary;
-    border-color: @accent_secondary;
-}
-
-/* Mute buttons */
-#bar popover .popup-volume .btn-mute {
-    min-width: 32px;
-    min-height: 28px;
-    padding: 0 8px;
+#bar popover .popup-volume .btn-mute,
+.popup-volume .btn-mute {
+    min-width: 24px;
+    min-height: 20px;
+    padding: 0 6px;
     margin: 6px 0 0 0;
     border-radius: 6px;
-    background-color: @bg_hover;
+    background-color: @bg_surface;
     border: 1px solid @border_subtle;
     color: @fg_primary;
-    font-size: 14px;
+    font-size: 11px;
 }
 
-#bar popover .popup-volume .app-box .btn-mute {
-    min-width: 28px;
-    min-height: 24px;
-    margin-top: 4px;
-    background-color: @bg_surface;
-    font-size: 13px;
-}
-
-#bar popover .popup-volume .btn-mute:hover {
-    background-color: @bg_hover;
+.popup-volume .btn-mute:hover {
     border-color: @accent_primary;
     color: @accent_primary;
 }
 
-#bar popover .popup-volume .btn-mute:hover label {
-    color: @accent_primary;
-}
-
-#bar popover .popup-volume .btn-mute:checked {
+.popup-volume .btn-mute:checked {
     background-color: @status_err;
     border-color: @status_err;
     color: @bg_base;
-}
-
-#bar popover .popup-volume .btn-mute:checked label {
-    color: @bg_base;
-}
-
-/* Wi-Fi and Bluetooth popups */
-.popup-wifi,
-.popup-bluetooth {
-    background-color: @bg_surface;
-    color: @fg_primary;
-    border: 1px solid @border_subtle;
-    border-radius: 8px;
-    padding: 10px;
-    min-width: 220px;
-}
-
-.popup-wifi .popup-wifi-box,
-.popup-bluetooth .popup-bt-box {
-    margin: 0;
-    padding: 0;
-}
-
-.popup-bluetooth .header {
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid @border_subtle;
-}
-
-.popup-bluetooth .header label {
-    font-size: 13px;
-    font-weight: bold;
-    color: @accent_primary;
-    margin-right: 12px;
-}
-
-.popup-bluetooth .header switch {
-    margin-left: 8px;
-}
-
-.popup-bluetooth .device-box {
-    margin-top: 4px;
-}
-
-.popup-bluetooth .device {
-    background-color: @bg_base;
-    border: 1px solid @border_subtle;
-    border-radius: 6px;
-    padding: 7px 10px;
-    margin: 4px 0;
-}
-
-.popup-bluetooth .device image {
-    margin-right: 8px;
-}
-
-.popup-bluetooth .device .header-label {
-    font-size: 12px;
-    font-weight: bold;
-    color: @fg_primary;
-    margin-right: 10px;
-}
-
-.popup-bluetooth .device .footer-label,
-.popup-bluetooth .device .status {
-    color: @fg_muted;
-    font-size: 11px;
-    margin-top: 2px;
-    margin-right: 10px;
-}
-
-.popup-bluetooth .device switch {
-    margin-left: 8px;
-}
-
-#bar popover .popup .popup-header {
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid @border_subtle;
-}
-
-#bar popover .popup .popup-header .popup-title {
-    padding: 0;
-    margin-right: 12px;
-    font-size: 13px;
-    color: @accent_primary;
-}
-
-#bar popover .popup .popup-toggle-btn,
-#bar popover .popup .popup-icon-btn {
-    background-color: @bg_hover;
-    border: 1px solid @border_subtle;
-    border-radius: 6px;
-    color: @fg_primary;
-    min-height: 22px;
-}
-
-#bar popover .popup .popup-toggle-btn {
-    padding: 3px 10px;
-    margin-left: 6px;
-    font-size: 11px;
-}
-
-#bar popover .popup .popup-toggle-btn label {
-    font-size: 11px;
-}
-
-#bar popover .popup .popup-icon-btn {
-    padding: 3px 8px;
-    margin-left: 6px;
-    min-width: 24px;
-    font-size: 13px;
-}
-
-#bar popover .popup .popup-icon-btn label {
-    font-size: 13px;
-}
-
-#bar popover .popup .popup-toggle-btn:hover,
-#bar popover .popup .popup-toggle-btn:focus,
-#bar popover .popup .popup-icon-btn:hover,
-#bar popover .popup .popup-icon-btn:focus {
-    background-color: @bg_selected;
-    border-color: @accent_primary;
-}
-
-#bar popover .popup-wifi .status-message,
-#bar popover .popup-bluetooth .status-message {
-    color: @fg_muted;
-    font-size: 11px;
-    padding: 4px 2px 6px;
-}
-
-#bar popover .popup .popup-list-item {
-    background-color: transparent;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    padding: 5px 8px;
-    margin: 2px 0;
-    min-height: 22px;
-    color: @fg_primary;
-}
-
-#bar popover .popup .popup-list-item:hover,
-#bar popover .popup .popup-list-item:focus {
-    background-color: @bg_selected;
-    border-color: @accent_primary;
-}
-
-#bar popover .popup .popup-list-item:hover label,
-#bar popover .popup .popup-list-item:focus label {
-    color: @fg_selected;
-}
-
-#bar popover .popup .popup-list-item label {
-    font-size: 12px;
-    color: @fg_primary;
-}
-
-#bar popover .popup .popup-footer-btn {
-    background-color: @bg_hover;
-    border: 1px solid @border_subtle;
-    border-radius: 6px;
-    padding: 5px 10px;
-    margin-top: 8px;
-    min-height: 22px;
-    color: @fg_primary;
-}
-
-#bar popover .popup .popup-footer-btn:hover,
-#bar popover .popup .popup-footer-btn:focus {
-    background-color: @bg_selected;
-    border-color: @accent_primary;
-}
-
-#bar popover .popup .popup-footer-btn label {
-    font-size: 11px;
-    color: @fg_primary;
-}
-
-scrollbar trough {
-    background-color: @bg_base;
-    border-radius: 8px;
-}
-
-scrollbar slider {
-    background-color: @border_subtle;
-    border-radius: 8px;
-    min-width: 4px;
-    min-height: 24px;
 }

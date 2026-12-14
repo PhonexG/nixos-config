@@ -88,8 +88,6 @@ in
       cliphist
       xdg-user-dirs
       mpvpaper
-      grim
-      slurp
       satty
       swayimg
       brightnessctl

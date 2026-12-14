@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   settings,
@@ -10,54 +11,63 @@ let
   kb = settings.keyboard;
   desk = settings.desktop;
   app = settings.appearance;
+  ui = app.ui;
   f = settings.fonts;
 
   ironbar = import ./ironbar-package.nix { inherit pkgs; };
+  swayosdPkg = import ./swayosd-package.nix { inherit pkgs; };
   wallTransition = import ./wall-transition { inherit pkgs; };
 
-  screenshotTool = pkgs.writeShellApplication {
-    name = "screenshot-tool";
+  screenshotAnnotate = pkgs.writeShellApplication {
+    name = "screenshot-annotate";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.grim
-      pkgs.slurp
+      pkgs.gnugrep
+      pkgs.niri
       pkgs.satty
       pkgs.wl-clipboard
     ];
     text = ''
+      mkdir -p "$HOME/Pictures/Screenshots"
+      if ! wl-paste --list-types 2>/dev/null | grep -qx 'image/png'; then
+        niri msg action screenshot-screen --write-to-disk false >/dev/null 2>&1 || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+          wl-paste --list-types 2>/dev/null | grep -qx 'image/png' && break
+          sleep 0.05
+        done
+      fi
+      wl-paste --type image/png | satty \
+        --filename - \
+        --default-hide-toolbars \
+        --output-filename "$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png" \
+        --copy-command wl-copy \
+        --early-exit \
+        --actions-on-enter save-to-clipboard,exit
+    '';
+  };
+
+  screenshotRegionClipboard = pkgs.writeShellApplication {
+    name = "screenshot-region-clipboard";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.niri
+    ];
+    text = ''
       set -euo pipefail
-      mode="''${1:-region-copy}"
-      case "$mode" in
-        region-copy)
-          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
-          [ -n "$geom" ] || exit 0
-          grim -g "$geom" - | wl-copy --type image/png
-          ;;
-        region-save)
-          mkdir -p "$HOME/Pictures/Screenshots"
-          out="$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png"
-          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
-          [ -n "$geom" ] || exit 0
-          grim -g "$geom" "$out"
-          wl-copy --type image/png < "$out"
-          ;;
-        annotate)
-          mkdir -p "$HOME/Pictures/Screenshots"
-          geom="$(slurp -b 1e222a66 -c 88a4d4ff -s 00000000 -w 2 2>/dev/null)" || exit 0
-          [ -n "$geom" ] || exit 0
-          grim -g "$geom" - | satty \
-            --filename - \
-            --default-hide-toolbars \
-            --output-filename "$HOME/Pictures/Screenshots/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png" \
-            --copy-command wl-copy \
-            --early-exit \
-            --actions-on-enter save-to-clipboard,exit
-          ;;
-        *)
-          printf 'Usage: screenshot-tool {region-copy|region-save|annotate}\n' >&2
-          exit 2
-          ;;
-      esac
+      tmp="''${XDG_RUNTIME_DIR:-/tmp}/niri-clip-shot-$$.png"
+      rm -f "$tmp"
+      (
+        for _ in $(seq 1 1200); do
+          if [ -s "$tmp" ]; then
+            sleep 0.2
+            rm -f "$tmp"
+            exit 0
+          fi
+          sleep 0.1
+        done
+        rm -f "$tmp"
+      ) </dev/null >/dev/null 2>&1 &
+      exec niri msg action screenshot --path "$tmp"
     '';
   };
 
@@ -358,17 +368,17 @@ let
   };
 
   swayosdCss = pkgs.writeText "swayosd-style.css" ''
-    /* Bottom-center OSD (font & size managed in /etc/nixos/settings.nix) */
+    /* Bottom-center OSD (tokens managed in /etc/nixos/settings.nix) */
     window#osd {
-        min-width: 132px;
-        border-radius: 999px;
-        border: 1px solid #3b4252;
+        min-width: 140px;
+        border-radius: ${toString ui.radius}px;
+        border: ${toString ui.borderWidth}px solid #3b4252;
         background: #252a34;
         box-shadow: none;
     }
 
     window#osd #container {
-        margin: 3px 9px;
+        margin: 6px 12px;
     }
 
     window#osd image,
@@ -377,20 +387,20 @@ let
     }
 
     window#osd image {
-        -gtk-icon-size: 14px;
-        min-width: 14px;
-        min-height: 14px;
+        -gtk-icon-size: ${toString ui.osdIconSize}px;
+        min-width: ${toString ui.osdIconSize}px;
+        min-height: ${toString ui.osdIconSize}px;
     }
 
     window#osd label {
         font-family: "${f.mono}", monospace;
         font-size: ${toString f.sizes.osd}px;
-        min-width: 24px;
+        min-width: 26px;
     }
 
     window#osd progressbar {
-        min-width: 72px;
-        min-height: 3px;
+        min-width: 76px;
+        min-height: 4px;
         background: transparent;
         border: none;
     }
@@ -398,7 +408,7 @@ let
     window#osd trough,
     window#osd progress {
         min-width: 0;
-        min-height: 3px;
+        min-height: 4px;
         border-radius: 999px;
         border: none;
         padding: 0;
@@ -558,7 +568,7 @@ let
         Mod+Ctrl+M hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Eco Mode" { spawn "sudo" "toggle-eco"; }
         Mod+Shift+R hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Reload Session" { spawn "~/.config/niri/scripts/reload-session.sh"; }
 
-        XF86AudioMicMute     allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+        XF86AudioMicMute           allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
         Shift+XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+"; }
         Shift+XF86AudioLowerVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"; }
         XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
@@ -692,13 +702,13 @@ let
         Mod+V       { toggle-window-floating; }
         Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
-        Print          hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Clipboard" { spawn "screenshot-tool" "region-copy"; }
-        Ctrl+Print     hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Save + Copy" { spawn "screenshot-tool" "region-save"; }
-        Shift+Print    hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Annotate (Satty)" { spawn "screenshot-tool" "annotate"; }
-        Mod+Print      hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Save + Copy" { screenshot-screen; }
-        Mod+Ctrl+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Clipboard" { screenshot-screen write-to-disk=false; }
-        Alt+Print      hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Save + Copy" { screenshot-window; }
-        Alt+Ctrl+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Clipboard" { screenshot-window write-to-disk=false; }
+        Print           hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Clipboard" { spawn "screenshot-region-clipboard"; }
+        Shift+Print     hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Region → Save + Copy" { screenshot; }
+        Ctrl+Print      hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Annotate in Satty" { spawn "screenshot-annotate"; }
+        Mod+Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Clipboard" { screenshot-screen write-to-disk=false; }
+        Mod+Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Fullscreen → Save + Copy" { screenshot-screen; }
+        Alt+Print       hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Clipboard" { screenshot-window write-to-disk=false; }
+        Alt+Shift+Print hotkey-overlay-title="<span foreground='#a3be8c'>Shot</span> · Window → Save + Copy" { screenshot-window; }
 
         Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
         Mod+P hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Display / Projector" { spawn "~/.config/niri/scripts/menu-control.sh" "display"; }
@@ -714,7 +724,8 @@ in
     wallTransition
     displayLayout
     projectorMode
-    screenshotTool
+    screenshotAnnotate
+    screenshotRegionClipboard
   ];
 
   home.file.".config/niri/scripts" = {
@@ -748,6 +759,7 @@ in
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      X-Restart-Triggers = [ "${config.xdg.configFile."swaync/style.css".source}" ];
     };
     Service = {
       ExecStart = "${displayLayout}/bin/display-layout watch";
@@ -764,6 +776,7 @@ in
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      X-Restart-Triggers = [ "${config.xdg.configFile."swaync/style.css".source}" ];
     };
     Service = {
       ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
@@ -790,6 +803,7 @@ in
         "pipewire-pulse.service"
       ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      X-Restart-Triggers = [ "${config.xdg.configFile."ironbar/style.css".source}" ];
     };
     Service = {
       ExecStart = "${ironbar}/bin/ironbar";
@@ -818,6 +832,7 @@ in
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      X-Restart-Triggers = [ "${config.xdg.configFile."swaync/style.css".source}" ];
     };
     Service = {
       Type = "dbus";
@@ -835,7 +850,8 @@ in
   # ----------------------------------------------------------------------------
   services.swayosd = {
     enable = true;
-    topMargin = 0.85;
+    package = swayosdPkg;
+    topMargin = 0.92;
     stylePath = "${swayosdCss}";
   };
 
@@ -855,6 +871,7 @@ in
       Wants = [ "swayosd.service" ];
       PartOf = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      X-Restart-Triggers = [ "${config.xdg.configFile."swaync/style.css".source}" ];
     };
     Service = {
       ExecStart = "${osdWatcher}/bin/desktop-osd-watch";

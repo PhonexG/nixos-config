@@ -435,9 +435,10 @@ button.notification-action:active {
 .widget-dnd switch {
   background: @bg_hover;
   border: 1px solid @border_subtle;
-  border-radius: 8px;
+  border-radius: 999px;
   min-width: 34px;
   min-height: 18px;
+  padding: 2px;
 }
 
 .widget-dnd switch:checked {
@@ -448,9 +449,9 @@ button.notification-action:active {
 .widget-dnd switch slider {
   background: @fg_primary;
   border: none;
-  border-radius: 8px;
-  min-width: 14px;
-  min-height: 14px;
+  border-radius: 999px;
+  min-width: 12px;
+  min-height: 12px;
 }
 
 .control-center-list-placeholder {

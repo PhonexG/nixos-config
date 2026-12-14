@@ -10,12 +10,18 @@ let
   toggleEco = pkgs.callPackage ../scripts/toggle-eco.nix { inherit settings; };
   usbHidWake = pkgs.writeShellScript "usb-hid-wake" ''
     dev_dir="$1/.."
-    if [ -w "$dev_dir/power/wakeup" ]; then
-      echo enabled > "$dev_dir/power/wakeup"
-    fi
     if [ -w "$dev_dir/power/control" ]; then
       echo on > "$dev_dir/power/control"
     fi
+    cur="$dev_dir"
+    while [ -d "$cur" ]; do
+      sub="$(basename "$(readlink -f "$cur/subsystem" 2>/dev/null || true)")"
+      [ "$sub" = "usb" ] || break
+      if [ -w "$cur/power/wakeup" ]; then
+        echo enabled > "$cur/power/wakeup"
+      fi
+      cur="$(dirname "$cur")"
+    done
   '';
 
   wwanDevice = lib.concatStringsSep " " (
@@ -57,8 +63,8 @@ in
 
       # Аудіо
       SOUND_POWER_SAVE_ON_AC = 0;
-      SOUND_POWER_SAVE_ON_BAT = 10;
-      SOUND_POWER_SAVE_CONTROLLER = "Y";
+      SOUND_POWER_SAVE_ON_BAT = 0;
+      SOUND_POWER_SAVE_CONTROLLER = "N";
 
       # PCIe / USB / NVMe / SATA
       RUNTIME_PM_ON_AC = bat.runtimePmOnAc;
@@ -67,7 +73,7 @@ in
       USB_AUTOSUSPEND = 1;
       USB_EXCLUDE_AUDIO = 1; # Запобігає клацанням у USB-C навушниках/ЦАП
       USB_EXCLUDE_BTUSB = 1; # Запобігає затримкам та залипанням BT HID клавіатур/мишок
-      USB_DENYLIST = "0e8d:223c"; # MediaTek MT7922 Bluetooth adapter
+      USB_DENYLIST = "0e8d:223c 04d9:a09f"; # MediaTek MT7922 BT + Hator Pulsar mouse
 
       SATA_LINKPWR_ON_AC = "med_power_with_dipm";
       SATA_LINKPWR_ON_BAT = "med_power_with_dipm";
@@ -93,14 +99,12 @@ in
       MEM_SLEEP_ON_AC = "s2idle";
       MEM_SLEEP_ON_BAT = "s2idle";
       NMI_WATCHDOG = 0;
-      RESTORE_DEVICE_STATE_ON_STARTUP = 1;
     }
     // lib.optionalAttrs (wwanDevice != "") {
       DEVICES_TO_DISABLE_ON_BAT_NOT_IN_USE = wwanDevice;
+      DEVICES_TO_DISABLE_ON_STARTUP = wwanDevice;
     };
   };
-
-  systemd.services.tlp.serviceConfig.StateDirectory = "tlp";
 
   # Запобігти хибним пробудженням s2idle та примусово дозволити runtime PM
   # для Realtek Ethernet і MediaTek 5G WWAN модему.

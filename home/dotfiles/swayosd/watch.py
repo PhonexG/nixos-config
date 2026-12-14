@@ -214,13 +214,12 @@ def main():
                 if mic_sched.deadline is not None and now >= mic_sched.deadline:
                     state = mic_state()
                     mic_sched.complete(time.monotonic())
-                    if state is not None:
-                        if previous_mic is None:
-                            show_feedback(mic_mute_feedback(state))
-                        elif state[1] != previous_mic[1]:
+                    if state is not None and previous_mic is not None:
+                        if state[1] != previous_mic[1]:
                             show_feedback(mic_mute_feedback(state))
                         elif abs(state[0] - previous_mic[0]) >= 0.01:
                             show_feedback(mic_volume_feedback(state))
+                    if state is not None:
                         previous_mic = state
 
                 if bright_sched.deadline is not None and now >= bright_sched.deadline:

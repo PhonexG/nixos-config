@@ -388,6 +388,8 @@ pkgs.writeShellApplication {
       rm -f "$STATE_DIR/prev-brightness" "$STATE_DIR/prev-abm" "$STATE_DIR/disabled-bt"
 
       sync_bar
+
+      sleep 0.8
       show_osd "power-profile-balanced-symbolic" "Eco Mode · OFF"
     }
 

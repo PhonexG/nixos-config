@@ -10,6 +10,7 @@ pkgs.symlinkJoin {
         pkgs.lib.makeBinPath [
           pkgs.networkmanager
           pkgs.bluez
+          pkgs.dbus
           pkgs.util-linux
           pkgs.libnotify
           pkgs.python3

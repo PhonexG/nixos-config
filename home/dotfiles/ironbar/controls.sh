@@ -213,7 +213,7 @@ def sync_wifi_vars():
             net = sorted_nets[idx - 1]
             sig = net["signal"]
             sig_icon = "󰤨" if sig >= 75 else "󰤥" if sig >= 50 else "󰤢" if sig >= 25 else "󰤟"
-            short = pango_escape(truncate_name(net["ssid"], 20))
+            short = pango_escape(truncate_name(net["ssid"], 18))
             sec = net["security"]
             lock = '  <span foreground="#8b95a7">󰌾</span>' if sec and sec != "--" else ""
             if net["in_use"]:
@@ -393,7 +393,7 @@ def sync_bt_vars():
     for idx in range(1, 7):
         if idx <= len(items):
             dev = items[idx - 1]
-            short = pango_escape(truncate_name(dev["name"], 20))
+            short = pango_escape(truncate_name(dev["name"], 18))
             if dev["connected"]:
                 label = f'<span foreground="#88a4d4">󰂱</span>  <b>{short}</b>  <span foreground="#a3be8c">●</span>'
             else:
@@ -653,6 +653,50 @@ case "$action" in
     ;;
   bt-sync|bt-toggle-power|bt-device-toggle)
     run_popup_helper "$action" "${2:-}" >/dev/null
+    exit 0
+    ;;
+  bt-refresh)
+    run_popup_helper bt-sync >/dev/null
+    exit 0
+    ;;
+  bt-watch)
+    emit_bt_icon() {
+      local bt_show bt_devs
+      bt_show="$(bluetoothctl show 2>/dev/null || true)"
+      if ! grep -Fq 'Powered: yes' <<<"$bt_show"; then
+        printf '<span foreground="#8b95a7">󰂲</span>\n'
+      else
+        bt_devs="$(bluetoothctl devices Connected 2>/dev/null || true)"
+        if grep -Fq 'Device ' <<<"$bt_devs"; then
+          printf '<span foreground="#88a4d4">󰂱</span>\n'
+        else
+          printf '󰂯\n'
+        fi
+      fi
+    }
+    sync_bt_locked() {
+      (
+        flock -w 5 9 || exit 0
+        run_popup_helper bt-sync >/dev/null 2>&1 || true
+      ) 9>"$runtime_dir/ironbar-bt.lock"
+    }
+    emit_bt_icon
+    sync_bt_locked
+    if command -v dbus-monitor >/dev/null 2>&1; then
+      dbus-monitor --system "type='signal',sender='org.bluez'" 2>/dev/null | while IFS= read -r line; do
+        case "$line" in
+          *PropertiesChanged*|*InterfacesAdded*|*InterfacesRemoved*)
+            emit_bt_icon
+            sync_bt_locked
+            ;;
+        esac
+      done
+    else
+      while sleep 15; do
+        emit_bt_icon
+        sync_bt_locked
+      done
+    fi
     exit 0
     ;;
 esac

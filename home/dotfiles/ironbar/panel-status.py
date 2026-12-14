@@ -128,6 +128,7 @@ def main():
     signal.signal(signal.SIGINT, lambda *_: stopped.set())
     before = cpu_counters() if mode == 'cpu' else {}
     last_battery_tip = None
+    last_cpu_tip = None
     if mode == 'cpu':
         stopped.wait(0.2)
     while not stopped.is_set():
@@ -135,6 +136,13 @@ def main():
             after = cpu_counters()
             text = cpu_text(before, after)
             before = after
+            overall = text.splitlines()[0].split()[-1] if text else '0.0%'
+            freq_line = next((l for l in text.splitlines() if l.startswith('Frequency')), '')
+            freq_val = freq_line.split()[-2] + ' GHz' if freq_line else ''
+            cpu_tip = f"CPU: {overall}" + (f" · {freq_val}" if freq_val else "") + "\nClick for per-core details"
+            if cpu_tip != last_cpu_tip:
+                publish_ironvar('cpu_summary', cpu_tip)
+                last_cpu_tip = cpu_tip
             interval = 10
         else:
             text = battery_text()
