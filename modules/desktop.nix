@@ -89,7 +89,6 @@ in
       xdg-user-dirs
       mpvpaper
       satty
-      swayimg
       brightnessctl
       playerctl
       libnotify

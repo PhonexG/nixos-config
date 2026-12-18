@@ -99,20 +99,10 @@ def audio_feedback(state):
 
 
 def mic_mute_feedback(state):
-    volume, muted = state
+    _, muted = state
     if muted:
         return ("message", "microphone-sensitivity-muted-symbolic", "Mic Off")
-    return ("message", "microphone-sensitivity-high-symbolic", f"Mic {round(volume * 100)}%")
-
-
-def mic_volume_feedback(state):
-    volume, muted = state
-    percent = round(volume * 100)
-    level = "muted" if muted or percent == 0 else (
-        "low" if percent <= 33 else "medium" if percent <= 66 else "high")
-    return ("progress", f"microphone-sensitivity-{level}-symbolic",
-            0.0 if muted else min(1.0, max(0.0, volume)),
-            "Mic Off" if muted else f"{percent}%")
+    return ("message", "microphone-sensitivity-high-symbolic", "Mic On")
 
 
 def brightness_feedback(state):
@@ -217,8 +207,6 @@ def main():
                     if state is not None and previous_mic is not None:
                         if state[1] != previous_mic[1]:
                             show_feedback(mic_mute_feedback(state))
-                        elif abs(state[0] - previous_mic[0]) >= 0.01:
-                            show_feedback(mic_volume_feedback(state))
                     if state is not None:
                         previous_mic = state
 

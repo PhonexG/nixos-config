@@ -109,26 +109,9 @@ in
     '';
 
     # --------------------------------------------------------------------------
-    # Hyprlock, Swayimg, MPV, Micro, Thunar, Rclone
+    # Hyprlock, Micro, Thunar, Rclone
     # --------------------------------------------------------------------------
     "hypr/hyprlock.conf".source = ./dotfiles/hypr/hyprlock.conf;
-    "swayimg/config".text = ''
-      [general]
-      mode = viewer
-
-      [viewer]
-      window = #1b2028
-      scale = optimal
-    '';
-    "mpv/mpv.conf".text = ''
-      vo=gpu-next
-      gpu-api=vulkan
-      hwdec=vaapi
-      osc=no
-      osd-bar=no
-      save-position-on-quit=yes
-      keep-open=yes
-    '';
     "micro/bindings.json".source = ./dotfiles/micro/bindings.json;
     "gtk-3.0/bookmarks".source = ./dotfiles/gtk-3.0/bookmarks;
     "Thunar/uca.xml".source = ./dotfiles/Thunar/uca.xml;
@@ -204,24 +187,87 @@ in
       "application/vnd.openxmlformats-officedocument.presentationml.slideshow" = "ai.storyteller.deckcraft.desktop";
       "application/x-deckcraft" = "ai.storyteller.deckcraft.desktop";
 
-      "image/png" = "swayimg.desktop";
-      "image/jpeg" = "swayimg.desktop";
-      "image/webp" = "swayimg.desktop";
-      "image/gif" = "swayimg.desktop";
-      "image/bmp" = "swayimg.desktop";
-      "image/avif" = "swayimg.desktop";
-      "image/heif" = "swayimg.desktop";
-      "image/jxl" = "swayimg.desktop";
-      "image/tiff" = "swayimg.desktop";
-      "image/svg+xml" = "swayimg.desktop";
+      # Зображення (Eye of GNOME: справжній векторний зум для SVG/SVGZ + PNG, JPEG, WebP, GIF, HEIF/HEIC, AVIF, JXL, ICO, TIFF, BMP, TGA тощо)
+      "image/png" = "org.gnome.eog.desktop";
+      "image/jpeg" = "org.gnome.eog.desktop";
+      "image/jpg" = "org.gnome.eog.desktop";
+      "image/pjpeg" = "org.gnome.eog.desktop";
+      "image/webp" = "org.gnome.eog.desktop";
+      "image/gif" = "org.gnome.eog.desktop";
+      "image/apng" = "org.gnome.eog.desktop";
+      "image/bmp" = "org.gnome.eog.desktop";
+      "image/x-bmp" = "org.gnome.eog.desktop";
+      "image/avif" = "org.gnome.eog.desktop";
+      "image/heif" = "org.gnome.eog.desktop";
+      "image/heic" = "org.gnome.eog.desktop";
+      "image/jxl" = "org.gnome.eog.desktop";
+      "image/tiff" = "org.gnome.eog.desktop";
+      "image/svg+xml" = "org.gnome.eog.desktop";
+      "image/svg+xml-compressed" = "org.gnome.eog.desktop";
+      "image/vnd.microsoft.icon" = "org.gnome.eog.desktop";
+      "image/x-icon" = "org.gnome.eog.desktop";
+      "image/x-ico" = "org.gnome.eog.desktop";
+      "image/x-icns" = "org.gnome.eog.desktop";
+      "image/x-win-bitmap" = "org.gnome.eog.desktop";
+      "image/x-tga" = "org.gnome.eog.desktop";
+      "image/x-targa" = "org.gnome.eog.desktop";
+      "image/x-portable-anymap" = "org.gnome.eog.desktop";
+      "image/x-portable-bitmap" = "org.gnome.eog.desktop";
+      "image/x-portable-graymap" = "org.gnome.eog.desktop";
+      "image/x-portable-pixmap" = "org.gnome.eog.desktop";
+      "image/x-xbitmap" = "org.gnome.eog.desktop";
+      "image/x-xpixmap" = "org.gnome.eog.desktop";
 
-      "video/mp4" = "mpv.desktop";
-      "video/x-matroska" = "mpv.desktop";
-      "video/webm" = "mpv.desktop";
-      "video/quicktime" = "mpv.desktop";
-      "video/x-msvideo" = "mpv.desktop";
-      "video/mpeg" = "mpv.desktop";
-      "video/ogg" = "mpv.desktop";
+      # Відео (Celluloid / libmpv + FFmpeg: усі популярні та рідкісні контейнери й кодеки)
+      "video/mp4" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-m4v" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-matroska" = "io.github.celluloid_player.Celluloid.desktop";
+      "application/x-matroska" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/webm" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/quicktime" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-msvideo" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/msvideo" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-avi" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/mpeg" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/mp2t" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/ogg" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-ogm+ogg" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-theora+ogg" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-flv" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/flv" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-ms-wmv" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-ms-asf" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/3gpp" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/3gpp2" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/dv" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/divx" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-fli" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/x-flc" = "io.github.celluloid_player.Celluloid.desktop";
+      "video/vnd.rn-realvideo" = "io.github.celluloid_player.Celluloid.desktop";
+      "application/vnd.rn-realmedia" = "io.github.celluloid_player.Celluloid.desktop";
+
+      # Аудіо (Celluloid)
+      "audio/mpeg" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/mp3" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/mp4" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/m4a" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-m4a" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/flac" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-flac" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/ogg" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-vorbis+ogg" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/opus" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/wav" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-wav" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/aac" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-aac" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/webm" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-ms-wma" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-matroska" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-ape" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/x-wavpack" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/ac3" = "io.github.celluloid_player.Celluloid.desktop";
+      "audio/vnd.dts" = "io.github.celluloid_player.Celluloid.desktop";
     };
     associations.added = {
       "text/plain" = [

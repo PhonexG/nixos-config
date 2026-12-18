@@ -51,6 +51,13 @@
     unzip
     zip
 
+    # Thumbnails for videos, WebP, SVG, HEIF/AVIF, and PDF in Thunar (tumbler)
+    ffmpegthumbnailer
+    webp-pixbuf-loader
+    librsvg
+    libheif
+    poppler
+
     # Storage devices and filesystems
     xfce4-exo
     ntfs3g

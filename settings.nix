@@ -245,17 +245,12 @@
     # Графічні програми та мультимедіа
     apps =
       pkgs: with pkgs; [
+        prismlauncher
         telegram-desktop
         vesktop
         obsidian
-        (mpv.override {
-          youtubeSupport = false;
-          scripts = [
-            mpvScripts.uosc
-            mpvScripts.thumbfast
-            mpvScripts.mpris
-          ];
-        })
+        eog
+        celluloid
       ];
 
     # Утиліти командного рядка
