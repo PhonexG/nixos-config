@@ -563,11 +563,12 @@ let
         Mod+Shift+T hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Theme Switcher" { spawn "~/.config/niri/scripts/menu-control.sh" "theme"; }
         Mod+B hotkey-overlay-title="<span foreground='#88a4d4'>Apps</span> · Browser (Zen)" { spawn "${u.browser}"; }
         Mod+N hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Notifications" { spawn "swaync-client" "-t"; }
-        Mod+C hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Clipboard History" { spawn "~/.config/niri/scripts/menu-control.sh" "clipboard"; }
+        Mod+Shift+C hotkey-overlay-title="<span foreground='#88a4d4'>Menu</span> · Clipboard History" { spawn "~/.config/niri/scripts/menu-control.sh" "clipboard"; }
 
         Mod+Ctrl+M hotkey-overlay-title="<span foreground='#ebcb8b'>Power</span> · Toggle Eco Mode" { spawn "sudo" "toggle-eco"; }
         Mod+Shift+R hotkey-overlay-title="<span foreground='#88c0d0'>UI</span> · Reload Session" { spawn "~/.config/niri/scripts/reload-session.sh"; }
 
+        Mod+C                      allow-when-locked=true hotkey-overlay-title="<span foreground='#ebcb8b'>Audio</span> · Toggle Microphone Mute" { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
         XF86AudioMicMute           allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
         Shift+XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+"; }
         Shift+XF86AudioLowerVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"; }

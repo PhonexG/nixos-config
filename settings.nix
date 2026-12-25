@@ -249,7 +249,7 @@
         telegram-desktop
         vesktop
         obsidian
-        eog
+        loupe
         celluloid
       ];
 

@@ -140,7 +140,8 @@ At login, a one-shot user service (`browser-preload.service`, idle CPU/IO priori
 | `Mod+Alt+C` / `Mod+Alt+D` | Toggle Caffeine / Keep Screen Awake |
 | `Mod+Alt+K` | Toggle auto-lock on sleep |
 | `Mod+X` | Power menu |
-| `Mod+N` / `Mod+C` | Notification center / Clipboard history |
+| `Mod+N` / `Mod+Shift+C` | Notification center / Clipboard history |
+| `Mod+C` | Toggle microphone mute (also Keychron K8 mic key) |
 | `Mod+W` / `Mod+Shift+T` | Wallpaper picker / Live theme switcher |
 | `Mod+Alt+=` / `-` / `0` | Increase, decrease, or toggle Kitty opacity/blur |
 | `Mod+Shift+R` | Reload desktop session services |
