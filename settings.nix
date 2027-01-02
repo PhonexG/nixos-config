@@ -245,6 +245,7 @@
     # Графічні програми та мультимедіа
     apps =
       pkgs: with pkgs; [
+        spotify
         prismlauncher
         telegram-desktop
         vesktop
